@@ -1,0 +1,827 @@
+// Pul qiymatlari BigInt (butun so'm) sifatida saqlanadi, kasr son ishlatilmaydi.
+// Tarjima qilinadigan matnlar Json: { uz, ru, en }.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  MANAGER
+  CUSTOMER
+}
+
+enum Gender {
+  WOMEN
+  MEN
+  UNISEX
+  COUPLE
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum OrderStatus {
+  NEW
+  CONFIRMED
+  PREPARING
+  READY
+  SHIPPING
+  DELIVERED
+  CANCELLED
+}
+
+enum ProductionStatus {
+  REVIEW
+  DESIGN
+  CASTING
+  SETTING
+  POLISHING
+  DONE
+}
+
+enum DeliveryMethod {
+  PICKUP
+  COURIER
+  REGIONAL
+}
+
+enum PaymentMethod {
+  CASH
+  CLICK
+  PAYME
+  UZUM
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  CANCELLED
+  REFUNDED
+}
+
+enum TransactionStatus {
+  CREATED
+  PERFORMED
+  CANCELLED
+  REFUNDED
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+enum MovementReason {
+  INITIAL
+  ADJUSTMENT
+  SALE
+  RETURN
+}
+
+enum BannerPlacement {
+  HERO
+  PROMO
+}
+
+// ───────────── Foydalanuvchilar ─────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  phone         String?   @unique
+  image         String?
+  passwordHash  String?
+  role          Role      @default(CUSTOMER)
+  active        Boolean   @default(true)
+  locale        String    @default("uz")
+  telegramId       BigInt?   @unique
+  telegramUsername String?
+  /// Ro'yxatdan o'tgach so'raladigan ma'lumotlar to'ldirilgan yoki keyinga qoldirilgan payt
+  onboardedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  identity      Identity?
+  accounts      Account[]
+  sessions      Session[]
+  addresses     Address[]
+  orders        Order[]
+  reviews       Review[]
+  designs       SavedRingDesign[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+  wishlist      Wishlist?
+  cart          Cart?
+
+  @@index([role])
+  @@index([createdAt])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Telefon orqali kirish uchun bir martalik kod (faqat xeshi saqlanadi)
+/// Pasport ma'lumoti: `data` AES-256-GCM bilan shifrlangan, kalit bazada emas (PII_KEY)
+model Identity {
+  userId    String   @id
+  data      String
+  consentAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Telegram orqali bitta kirish urinishi. Havola ham, brauzer kaliti ham, kod ham faqat xesh ko'rinishida.
+model TelegramLogin {
+  id         String    @id @default(cuid())
+  startHash  String    @unique
+  secretHash String    @unique
+  codeHash   String?
+  telegramId BigInt?
+  username   String?
+  name       String?
+  phone      String?
+  locale     String    @default("uz")
+  attempts   Int       @default(0)
+  usedAt     DateTime?
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+
+  @@index([telegramId, createdAt])
+  @@index([expiresAt])
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  phone     String
+  codeHash  String
+  attempts  Int      @default(0)
+  usedAt    DateTime?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([phone, createdAt])
+}
+
+/// Redis bo'lmaganda so'rovlar chastotasini cheklash
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String?
+  region    String
+  district  String
+  street    String
+  landmark  String?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ───────────── Katalog ─────────────
+
+model Category {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  name        Json
+  description Json?
+  image       String?
+  parentId    String?
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryTree")
+  sortOrder   Int        @default(0)
+  active      Boolean    @default(true)
+  showInNav   Boolean    @default(false)
+  showOnHome  Boolean    @default(true)
+  /// Boshqa sahifaga olib boradigan kategoriya (masalan, uzuk yaratish)
+  href        String?
+  products    ProductCategory[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([active, sortOrder])
+  @@index([parentId])
+}
+
+model ProductCategory {
+  productId  String
+  categoryId String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([productId, categoryId])
+  @@index([categoryId])
+}
+
+model Collection {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  tagline     Json
+  description Json
+  image       String?
+  sortOrder   Int       @default(0)
+  active      Boolean   @default(true)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([active, sortOrder])
+}
+
+model Product {
+  id            String          @id @default(cuid())
+  slug          String          @unique
+  sku           String          @unique
+  name          Json
+  description   Json
+  care          Json?
+  status        ProductStatus   @default(DRAFT)
+  gender        Gender          @default(UNISEX)
+  collectionId  String?
+  collection    Collection?     @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  gemstoneId    String?
+  gemstone      Gemstone?       @relation(fields: [gemstoneId], references: [id], onDelete: SetNull)
+  stoneShape    String?
+  /// Karat × 1000 (0,75 ct = 750)
+  stoneMilliCt  Int?
+  bandWidthUm   Int?
+  isNew         Boolean         @default(false)
+  isBestseller  Boolean         @default(false)
+  isFeatured    Boolean         @default(false)
+  /// Filtr va saralash uchun: faol variantlardan hisoblanadi
+  minPrice      BigInt          @default(0)
+  minOldPrice   BigInt?
+  discountPct   Int             @default(0)
+  inStock       Boolean         @default(false)
+  popularity    Int             @default(0)
+  ratingSum     Int             @default(0)
+  ratingCount   Int             @default(0)
+  seoTitle      Json?
+  seoDescription Json?
+  searchText    String          @default("")
+  publishedAt   DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  categories    ProductCategory[]
+  variants      ProductVariant[]
+  images        ProductImage[]
+  videos        ProductVideo[]
+  frames        Product360Frame[]
+  models        Product3DModel[]
+  reviews       Review[]
+  wishlistItems WishlistItem[]
+
+  @@index([status, popularity])
+  @@index([status, minPrice])
+  @@index([status, publishedAt])
+  @@index([status, discountPct])
+  @@index([collectionId])
+  @@index([gemstoneId])
+}
+
+model Metal {
+  id        String       @id @default(cuid())
+  /// YELLOW, WHITE, ROSE yoki ikki rangli: WHITE-YELLOW
+  code      String       @unique
+  name      Json
+  hex       String
+  hexAccent String?
+  /// Konstruktorda tanlash mumkin
+  configurable Boolean   @default(false)
+  active    Boolean      @default(true)
+  sortOrder Int          @default(0)
+  variants  ProductVariant[]
+  images    ProductImage[]
+}
+
+model GoldPurity {
+  id           String   @id @default(cuid())
+  value        Int      @unique
+  pricePerGram BigInt
+  /// 585 probaga nisbatan og'irlik koeffitsiyenti × 1000
+  densityMilli Int      @default(1000)
+  active       Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+  variants     ProductVariant[]
+}
+
+model Gemstone {
+  id        String          @id @default(cuid())
+  code      String          @unique
+  name      Json
+  hex       String
+  active    Boolean         @default(true)
+  sortOrder Int             @default(0)
+  products  Product[]
+  prices    GemstonePrice[]
+}
+
+/// Konstruktor: tosh turi va karati bo'yicha narx
+model GemstonePrice {
+  id         String   @id @default(cuid())
+  gemstoneId String
+  milliCt    Int
+  price      BigInt
+  gemstone   Gemstone @relation(fields: [gemstoneId], references: [id], onDelete: Cascade)
+
+  @@unique([gemstoneId, milliCt])
+}
+
+model RingSize {
+  id       String  @id @default(cuid())
+  /// O'lcham × 10 (17,5 = 175) — ichki diametr, mm
+  value    Int     @unique
+  active   Boolean @default(true)
+  variants ProductVariant[]
+}
+
+model ProductVariant {
+  id          String      @id @default(cuid())
+  productId   String
+  sku         String      @unique
+  metalId     String
+  purityId    String
+  sizeId      String?
+  weightMg    Int
+  price       BigInt
+  oldPrice    BigInt?
+  active      Boolean     @default(true)
+  product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  metal       Metal       @relation(fields: [metalId], references: [id])
+  purity      GoldPurity  @relation(fields: [purityId], references: [id])
+  size        RingSize?   @relation(fields: [sizeId], references: [id])
+  inventory   Inventory?
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([productId, metalId, purityId, sizeId])
+  @@index([productId, active])
+  @@index([metalId])
+  @@index([purityId])
+  @@index([sizeId])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  /// Bo'sh bo'lsa, hamma metall ranglari uchun umumiy
+  metalId   String?
+  url       String
+  alt       Json?
+  sortOrder Int     @default(0)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  metal     Metal?  @relation(fields: [metalId], references: [id], onDelete: SetNull)
+
+  @@index([productId, sortOrder])
+}
+
+model ProductVideo {
+  id        String  @id @default(cuid())
+  productId String
+  url       String
+  poster    String?
+  sortOrder Int     @default(0)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+}
+
+model Product360Frame {
+  id        String  @id @default(cuid())
+  productId String
+  url       String
+  position  Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, position])
+}
+
+model Product3DModel {
+  id        String   @id @default(cuid())
+  productId String
+  url       String
+  sizeBytes Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, active])
+}
+
+model Inventory {
+  id        String              @id @default(cuid())
+  variantId String              @unique
+  quantity  Int                 @default(0)
+  lowStock  Int                 @default(2)
+  variant   ProductVariant      @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  movements InventoryMovement[]
+  updatedAt DateTime            @updatedAt
+
+  @@index([quantity])
+}
+
+model InventoryMovement {
+  id          String         @id @default(cuid())
+  inventoryId String
+  delta       Int
+  reason      MovementReason
+  orderId     String?
+  note        String?
+  inventory   Inventory      @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  order       Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  createdAt   DateTime       @default(now())
+
+  @@index([inventoryId, createdAt])
+  @@index([orderId])
+}
+
+model Review {
+  id        String       @id @default(cuid())
+  productId String
+  userId    String
+  rating    Int
+  text      String
+  status    ReviewStatus @default(PENDING)
+  product   Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@unique([productId, userId])
+  @@index([status, createdAt])
+}
+
+// ───────────── Konstruktor ─────────────
+
+model RingModel {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         Json
+  description  Json?
+  image        String?
+  /// Ixtiyoriy GLB: yuklansa, dasturiy model o'rniga ko'rsatiladi
+  glbUrl       String?
+  shape        String
+  pattern      String?
+  milgrain     Boolean  @default(false)
+  pave         Boolean  @default(false)
+  sideStones   Boolean  @default(false)
+  /// 17-o'lcham, 2 mm en, 585 probadagi asos vazn (mg) va har qo'shimcha mm uchun vazn
+  baseWeightMg Int
+  widthStepMg  Int
+  minWidthUm   Int      @default(2000)
+  maxWidthUm   Int      @default(6000)
+  laborPrice   BigInt
+  designPrice  BigInt   @default(0)
+  stoneShapes  String[]
+  gemstones    String[]
+  minMilliCt   Int      @default(0)
+  maxMilliCt   Int      @default(0)
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  configurations RingConfiguration[]
+}
+
+model RingConfiguration {
+  id            String    @id @default(cuid())
+  ringModelId   String
+  ringModel     RingModel @relation(fields: [ringModelId], references: [id])
+  /// Tanlovlar: metall, proba, o'lcham, en, tosh, gravyura
+  config        Json
+  previewUrl    String?
+  weightMg      Int
+  /// Buyurtma yoki saqlash paytidagi narx tarkibi
+  breakdown     Json
+  price         BigInt
+  saved         SavedRingDesign?
+  customOrder   CustomRingOrder?
+  cartItems     CartItem[]
+  createdAt     DateTime  @default(now())
+
+  @@index([ringModelId])
+}
+
+model SavedRingDesign {
+  id              String            @id @default(cuid())
+  userId          String?
+  configurationId String            @unique
+  shareCode       String            @unique
+  name            String?
+  user            User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  configuration   RingConfiguration @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+  createdAt       DateTime          @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model CustomRingOrder {
+  id              String            @id @default(cuid())
+  orderId         String
+  configurationId String            @unique
+  price           BigInt
+  production      ProductionStatus  @default(REVIEW)
+  managerNote     String?
+  order           Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  configuration   RingConfiguration @relation(fields: [configurationId], references: [id])
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([orderId])
+  @@index([production])
+}
+
+// ───────────── Savat va sevimlilar ─────────────
+
+model Wishlist {
+  id     String         @id @default(cuid())
+  userId String         @unique
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items  WishlistItem[]
+}
+
+model WishlistItem {
+  wishlistId String
+  productId  String
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([wishlistId, productId])
+  @@index([productId])
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String     @unique
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id              String             @id @default(cuid())
+  cartId          String
+  variantId       String?
+  configurationId String?
+  quantity        Int                @default(1)
+  cart            Cart               @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant         ProductVariant?    @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  configuration   RingConfiguration? @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+  createdAt       DateTime           @default(now())
+
+  @@unique([cartId, variantId])
+  @@unique([cartId, configurationId])
+}
+
+// ───────────── Buyurtma va to'lov ─────────────
+
+model Order {
+  id             String         @id @default(cuid())
+  number         String         @unique
+  /// Mehmon o'z buyurtmasini ko'rishi uchun maxfiy kalit
+  accessToken    String         @unique
+  userId         String?
+  user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  status         OrderStatus    @default(NEW)
+  customerName   String
+  phone          String
+  deliveryMethod DeliveryMethod
+  storeId        String?
+  store          Store?         @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  region         String?
+  district       String?
+  street         String?
+  landmark       String?
+  comment        String?
+  managerNote    String?
+  paymentMethod  PaymentMethod
+  paymentStatus  PaymentStatus  @default(PENDING)
+  subtotal       BigInt
+  discount       BigInt         @default(0)
+  deliveryPrice  BigInt         @default(0)
+  total          BigInt
+  couponId       String?
+  coupon         Coupon?        @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  couponCode     String?
+  locale         String         @default("uz")
+  oneClick       Boolean        @default(false)
+  idempotencyKey String?        @unique
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  items          OrderItem[]
+  customRings    CustomRingOrder[]
+  history        OrderStatusHistory[]
+  payments       Payment[]
+  movements      InventoryMovement[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([phone])
+}
+
+/// Mahsulot keyin o'zgarsa ham buyurtmadagi nom, rasm va narx o'zgarmaydi.
+model OrderItem {
+  id        String          @id @default(cuid())
+  orderId   String
+  variantId String?
+  name      Json
+  sku       String
+  image     String?
+  details   Json
+  price     BigInt
+  quantity  Int
+  order     Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([variantId])
+}
+
+model OrderStatusHistory {
+  id        String      @id @default(cuid())
+  orderId   String
+  status    OrderStatus
+  note      String?
+  actorName String?
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+model Payment {
+  id                    String            @id @default(cuid())
+  /// Click uchun raqamli tartib (merchant_prepare_id)
+  sequence              Int               @unique @default(autoincrement())
+  orderId               String
+  provider              PaymentMethod
+  providerTransactionId String
+  status                TransactionStatus @default(CREATED)
+  amount                BigInt
+  sandbox               Boolean           @default(false)
+  cancelReason          Int?
+  payload               Json?
+  providerCreatedAt     DateTime?
+  performedAt           DateTime?
+  cancelledAt           DateTime?
+  createdAt             DateTime          @default(now())
+  order                 Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerTransactionId])
+  @@index([orderId])
+  @@index([provider, providerCreatedAt])
+}
+
+model Coupon {
+  id          String       @id @default(cuid())
+  code        String       @unique
+  type        DiscountType
+  value       Int
+  minSubtotal BigInt       @default(0)
+  maxDiscount BigInt?
+  usageLimit  Int?
+  usedCount   Int          @default(0)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  active      Boolean      @default(true)
+  orders      Order[]
+  createdAt   DateTime     @default(now())
+}
+
+// ───────────── Kontent va sozlamalar ─────────────
+
+model Banner {
+  id          String          @id @default(cuid())
+  placement   BannerPlacement @default(HERO)
+  title       Json
+  subtitle    Json
+  button      Json
+  href        String
+  image       String
+  imageMobile String?
+  /// Matn rangi: rasm to'q bo'lsa LIGHT
+  tone        String          @default("DARK")
+  active      Boolean         @default(true)
+  sortOrder   Int             @default(0)
+  createdAt   DateTime        @default(now())
+
+  @@index([placement, active, sortOrder])
+}
+
+/// Bosh sahifadagi aksiya va yuqori chiziqdagi e'lonlar
+model Promotion {
+  id        String    @id @default(cuid())
+  text      Json
+  href      String?
+  startsAt  DateTime?
+  endsAt    DateTime?
+  active    Boolean   @default(true)
+  sortOrder Int       @default(0)
+
+  @@index([active, sortOrder])
+}
+
+model Store {
+  id        String  @id @default(cuid())
+  name      Json
+  address   Json
+  landmark  Json?
+  hours     Json
+  phone     String
+  mapUrl    String?
+  pickup    Boolean @default(true)
+  active    Boolean @default(true)
+  sortOrder Int     @default(0)
+  orders    Order[]
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  data      Json
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model SiteSettings {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  data      Json?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}

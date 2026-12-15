@@ -1,0 +1,14 @@
+node_modules
+.next
+.local
+.env
+.env.*
+!.env.example
+src/generated
+public/uploads
+test-results
+playwright-report
+*.tsbuildinfo
+next-env.d.ts
+.render.log
+e2e/.auth

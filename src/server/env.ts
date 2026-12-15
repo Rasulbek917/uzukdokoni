@@ -1,0 +1,31 @@
+import 'server-only';
+
+const get = (name: string) => process.env[name]?.trim() || null;
+
+/** Muhit sozlamalari. Kaliti yo'q xizmat o'chiq yoki sinov rejimida ishlaydi. */
+export const env = {
+  production: process.env.NODE_ENV === 'production',
+  siteUrl: (get('NEXT_PUBLIC_SITE_URL') ?? 'http://localhost:3000').replace(/\/$/, ''),
+  redisUrl: get('REDIS_URL'),
+  google: get('AUTH_GOOGLE_ID') && get('AUTH_GOOGLE_SECRET') ? true : false,
+  telegram: get('TELEGRAM_BOT_TOKEN'),
+  sms: get('SMS_PROVIDER'),
+  click:
+    get('CLICK_SERVICE_ID') && get('CLICK_MERCHANT_ID') && get('CLICK_SECRET_KEY')
+      ? { serviceId: get('CLICK_SERVICE_ID')!, merchantId: get('CLICK_MERCHANT_ID')!, secret: get('CLICK_SECRET_KEY')! }
+      : null,
+  payme:
+    get('PAYME_MERCHANT_ID') && get('PAYME_KEY')
+      ? { merchantId: get('PAYME_MERCHANT_ID')!, key: get('PAYME_KEY')!, test: get('PAYME_TEST') === 'true' }
+      : null,
+  sandboxPayments: process.env.NODE_ENV !== 'production' || get('PAYMENTS_SANDBOX') === 'true',
+  s3: get('S3_BUCKET')
+    ? {
+        bucket: get('S3_BUCKET')!,
+        region: get('S3_REGION') ?? 'auto',
+        endpoint: get('S3_ENDPOINT') ?? undefined,
+        publicUrl: (get('S3_PUBLIC_URL') ?? '').replace(/\/$/, ''),
+        credentials: { accessKeyId: get('S3_ACCESS_KEY_ID') ?? '', secretAccessKey: get('S3_SECRET_ACCESS_KEY') ?? '' },
+      }
+    : null,
+};
