@@ -2,6 +2,7 @@
  * Namuna ma'lumotlar. Qayta ishga tushirish xavfsiz: mavjud yozuvlar o'zgartirilmaydi,
  * faqat yo'qlari qo'shiladi (admin kiritgan o'zgarishlar saqlanadi).
  */
+import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -134,9 +135,13 @@ async function main() {
     const cheapest = variants.reduce((a, b) => (b.price < a.price ? b : a));
     const name = tr(p.name);
 
-    await db.product.create({
-      data: {
-        slug: p.slug, sku: p.sku, name, description: tr(p.text), status: 'ACTIVE', gender: p.gender,
+    // Uzoqdagi bazada (Neon, Prisma Postgres) ichma-ich yozish har variant uchun alohida so'rov yuboradi va juda sekin.
+    // Id oldindan beriladi va har bir jadval bitta so'rovda yoziladi.
+    const productId = randomUUID();
+    const rows = variants.map(({ quantity, ...variant }) => ({ variant: { ...variant, id: randomUUID(), productId }, inventoryId: randomUUID(), quantity }));
+    await db.$transaction([
+      db.product.create({ data: {
+        id: productId, slug: p.slug, sku: p.sku, name, description: tr(p.text), status: 'ACTIVE', gender: p.gender,
         collectionId: collectionIds[p.collection]!, gemstoneId: stone ? gemIds[stone.type]! : null,
         stoneShape: stone?.shape, stoneMilliCt: milliCt, bandWidthUm: Math.round(p.look.width * 1000),
         isNew: p.isNew ?? false, isBestseller: p.bestseller ?? false, isFeatured: p.featured ?? false,
@@ -148,18 +153,15 @@ async function main() {
           ...p.categories.map((slug) => categories.find((c) => c.slug === slug)!.name),
         ]),
         publishedAt: new Date(Date.now() - (p.isNew ? index : 60 + index) * 86_400_000),
-        categories: { create: p.categories.map((slug) => ({ categoryId: categoryIds[slug]! })) },
-        images: { create: images.map((image, sortOrder) => ({ ...image, sortOrder })) },
-        frames: { create: frames.map((file, i) => ({ url: `/media/360/${p.slug}/${file}`, position: i })) },
-        models: existsSync(glb) ? { create: { url: `/media/glb/${p.slug}.glb`, sizeBytes: statSync(glb).size } } : undefined,
-        variants: {
-          create: variants.map(({ quantity, ...variant }) => ({
-            ...variant,
-            inventory: { create: { quantity, movements: quantity ? { create: { delta: quantity, reason: 'INITIAL' } } : undefined } },
-          })),
-        },
-      },
-    });
+      } }),
+      db.productCategory.createMany({ data: p.categories.map((slug) => ({ productId, categoryId: categoryIds[slug]! })) }),
+      db.productImage.createMany({ data: images.map((image, sortOrder) => ({ ...image, productId, sortOrder })) }),
+      db.product360Frame.createMany({ data: frames.map((file, position) => ({ productId, url: `/media/360/${p.slug}/${file}`, position })) }),
+      db.product3DModel.createMany({ data: existsSync(glb) ? [{ productId, url: `/media/glb/${p.slug}.glb`, sizeBytes: statSync(glb).size }] : [] }),
+      db.productVariant.createMany({ data: rows.map((row) => row.variant) }),
+      db.inventory.createMany({ data: rows.map(({ variant, inventoryId, quantity }) => ({ id: inventoryId, variantId: variant.id, quantity })) }),
+      db.inventoryMovement.createMany({ data: rows.filter((row) => row.quantity).map(({ inventoryId, quantity }) => ({ inventoryId, delta: quantity, reason: 'INITIAL' as const })) }),
+    ]);
     created++;
   }
 
