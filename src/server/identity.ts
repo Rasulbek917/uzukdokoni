@@ -5,7 +5,9 @@ import { maskIdentity, type IdentityData } from '@/lib/identity';
 import { db } from './db';
 
 const key = () => {
-  const value = Buffer.from(process.env.PII_KEY?.trim() ?? '', 'base64');
+  const text = process.env.PII_KEY?.trim() ?? '';
+  // 32 bayt: base64 (`npm run env:init`) yoki 64 belgili hex (`openssl rand -hex 32`)
+  const value = Buffer.from(text, /^[\da-f]{64}$/i.test(text) ? 'hex' : 'base64');
   return value.length === 32 ? value : null;
 };
 /** Kalit bo'lmasa pasport ma'lumoti umuman so'ralmaydi: shifrlanmagan holda saqlanmaydi. */
