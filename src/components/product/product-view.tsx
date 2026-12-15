@@ -101,7 +101,7 @@ function Specs({ product, selection }: { product: ProductDetail; selection: Retu
     [t('metal'), product.metals.find((m) => m.code === selection.metal)?.name ?? ''],
     [t('purity'), c('purity', { value: selection.purity })],
     [t('weight'), c('gram', { value: number(selection.shown.weight) })],
-    ...(product.bandWidth ? [[t('width'), t('mm', { value: number(product.bandWidth) })] as [string, string]] : []),
+    ...(product.bandWidth ? [[t(`width_${product.kind}`), t('mm', { value: number(product.bandWidth) })] as [string, string]] : []),
     [t('stone'), stone?.name ?? t('noStone')],
     ...(stone?.milliCt ? [[t('stoneWeight'), t('carat', { value: number(stone.milliCt / 1000) })] as [string, string]] : []),
     ...(stone?.shape && t.has(`shape_${stone.shape}` as 'shape_ROUND') ? [[t('stoneShape'), t(`shape_${stone.shape}` as 'shape_ROUND')] as [string, string]] : []),

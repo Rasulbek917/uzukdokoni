@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Head, Pager, SearchForm, Table, Tabs } from '@/components/admin/bits';
 import { StockInput } from '@/components/admin/stock-input';
 import { formatDate, pick } from '@/lib/locale';
-import { formatDecimal } from '@/lib/money';
+import { formatSize } from '@/lib/product-kind';
 import { staffPage } from '@/server/admin';
 import { db } from '@/server/db';
 import { productSearch } from '@/server/reports';
@@ -19,7 +19,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const paging = { skip: (page - 1) * SIZE, take: SIZE };
   const product = { ...productSearch(q), status: { not: 'ARCHIVED' as const } };
   const tab = <Tabs name="low" value={low} params={{ q, low }} items={[['', 'Barcha variantlar'], ['1', 'Kam qolganlar'], ['history', 'Harakatlar']]} />;
-  const label = (v: { metal: { name: unknown }; purity: { value: number }; size: { value: number } | null }) => `${pick(v.metal.name, 'uz')} · ${v.purity.value}${v.size ? ` · ${formatDecimal(v.size.value / 10, 'uz')}` : ''}`;
+  const label = (v: { metal: { name: unknown }; purity: { value: number }; size: { value: number } | null }) => `${pick(v.metal.name, 'uz')} · ${v.purity.value}${v.size ? ` · ${formatSize(v.size.value, 'uz')}` : ''}`;
   const variant = { include: { product: { select: { id: true, name: true } }, metal: true, purity: true, size: true } } as const;
   if (low === 'history') {
     const where = { inventory: { variant: { product } } };

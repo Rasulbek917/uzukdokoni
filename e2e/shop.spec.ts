@@ -26,7 +26,7 @@ test.describe('Vitrina', () => {
     await page.goto('/');
     await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: 'Qidirish' }).first().click();
-    const input = page.getByRole('combobox', { name: 'Uzuk nomi, artikul yoki turi' });
+    const input = page.getByRole('combobox', { name: 'Taqinchoq nomi, artikul yoki turi' });
     await input.fill('qqqzzz');
     await expect(page.getByText('«qqqzzz» bo‘yicha hech narsa topilmadi')).toBeVisible();
     await input.fill('Aurelia');
@@ -46,11 +46,11 @@ test.describe('Vitrina', () => {
     await page.getByRole('main').getByText('Chegirmada', { exact: true }).first().click();
     await expect(page).toHaveURL(/sale=1/);
     const sale = await db.product.count({ where: { status: 'ACTIVE', discountPct: { gt: 0 } } });
-    await expect(page.getByText(`${sale} ta uzuk`, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(`${sale} ta taqinchoq`, { exact: true }).first()).toBeVisible();
     await page.getByRole('combobox', { name: 'Saralash' }).first().selectOption('priceAsc');
     await expect(page).toHaveURL(/sort=priceAsc/);
     await page.reload();
-    await expect(page.getByText(`${sale} ta uzuk`, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(`${sale} ta taqinchoq`, { exact: true }).first()).toBeVisible();
     const expected = await db.product.findMany({ where: { status: 'ACTIVE', discountPct: { gt: 0 } }, orderBy: [{ minPrice: 'asc' }], take: 1 });
     await expect(cards.first()).toContainText(text(expected[0]!.name));
     await page.getByRole('button', { name: 'Filtrlarni tozalash' }).first().click();
@@ -63,7 +63,7 @@ test.describe('Vitrina', () => {
     await page.getByRole('group', { name: 'Til' }).getByRole('button', { name: 'ru', exact: true }).first().click();
     await expect(page).toHaveURL(/\/ru\/catalog/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Кольца');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Украшения');
   });
 
   test('sevimlilar sahifa yangilansa ham saqlanadi', async ({ page }) => {

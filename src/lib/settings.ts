@@ -92,9 +92,9 @@ export const DEFAULT_SETTINGS: Settings = {
   info: INFO_DEFAULTS,
   footer: {
     text: {
-      uz: '585 va 750 probali oltin uzuklar. Tayyor modellar va siz yaratgan dizayn.',
-      ru: 'Золотые кольца 585 и 750 пробы. Готовые модели и ваш собственный дизайн.',
-      en: 'Gold rings in 585 and 750 fineness. Ready designs and your own.',
+      uz: '585 va 750 probali oltin uzuk, bilaguzuk va zanjirlar. Tayyor modellar va siz yaratgan dizayn.',
+      ru: 'Кольца, браслеты и цепи из золота 585 и 750 пробы. Готовые модели и ваш собственный дизайн.',
+      en: 'Rings, bracelets and necklaces in 585 and 750 gold. Ready designs and your own.',
     },
     legal: { uz: '', ru: '', en: '' },
   },

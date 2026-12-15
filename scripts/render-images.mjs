@@ -13,10 +13,11 @@ const only = process.argv[3]?.split(',');
 const force = process.argv.includes('--force');
 
 const entry = `
-import { NeutralToneMapping, PerspectiveCamera, Scene, WebGLRenderer, Mesh, InstancedMesh, MeshPhysicalMaterial, Matrix4, Group } from 'three';
+import { DirectionalLight, NeutralToneMapping, PlaneGeometry, ShadowMaterial, PerspectiveCamera, Scene, WebGLRenderer, Mesh, InstancedMesh, MeshPhysicalMaterial, Matrix4, Group } from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRingModel } from './src/three/ring-model';
+import { createJewelModel } from './src/three/jewel-model';
 import { OPTICS } from './src/three/gems';
 import { createBrightStudio, createStageProps, STAGE_FOV, viewOf } from './src/three/ring-stage';
 import { products, metalKey } from './prisma/data/products';
@@ -30,6 +31,78 @@ scene.environment = createBrightStudio(renderer).texture;
 const props = createStageProps();
 scene.add(props.group);
 const camera = new PerspectiveCamera(STAGE_FOV, 1, 1, 600);
+// Bilaguzuk va marjon stolda yotadi: soya haqiqiy shaklidan tushadi. Yumshoq chegara uchun
+// lampa bir oz suriladi va o'nlab soyaning o'rtachasi olinadi.
+const ground = new Mesh(new PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new ShadowMaterial({ color: 0x3a2612, opacity: 0.5 }));
+ground.receiveShadow = true;
+const lamp = new DirectionalLight(0xffffff, 1);
+lamp.castShadow = true;
+lamp.shadow.mapSize.set(2048, 2048);
+lamp.shadow.bias = -0.001;
+const sheet = document.createElement('canvas').getContext('2d');
+const photo = document.createElement('canvas').getContext('2d');
+const SOFT = 40;
+const drawJewel = (model, view, size, turn = 0, quality = 0.86) => {
+  renderer.setSize(size, size, false);
+  for (const { canvas: c } of [sheet, photo]) c.width = c.height = size;
+  const { position, target } = model.view(view);
+  camera.position.copy(position);
+  camera.lookAt(target);
+  model.group.rotation.y = turn;
+  const distance = position.distanceTo(target);
+  const half = distance * 0.34;
+  const materials = new Set();
+  model.group.traverse((node) => {
+    if (!node.isMesh) return;
+    node.castShadow = true;
+    for (const material of [node.material].flat()) materials.add(material);
+  });
+  const hide = (hidden) => materials.forEach((material) => { material.colorWrite = !hidden; material.depthWrite = !hidden; });
+
+  // 1. Faqat soya
+  scene.remove(props.group);
+  scene.add(ground, lamp, lamp.target, model.group);
+  renderer.shadowMap.enabled = true;
+  hide(true);
+  Object.assign(lamp.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 500 });
+  lamp.shadow.camera.updateProjectionMatrix();
+  lamp.target.position.copy(target);
+  for (let i = 0; i < SOFT; i++) {
+    const r = Math.sqrt((i + 0.5) / SOFT) * 62;
+    const a = i * 2.39996;
+    lamp.position.copy(target).add({ x: -34 + Math.cos(a) * r, y: 150, z: -22 + Math.sin(a) * r });
+    renderer.render(scene, camera);
+    sheet.globalAlpha = 1 / (i + 1);
+    sheet.globalCompositeOperation = 'source-over';
+    if (i) {
+      // Yangi o'rtacha = eski · i/(i+1) + yangi / (i+1)
+      sheet.globalCompositeOperation = 'destination-in';
+      sheet.globalAlpha = i / (i + 1);
+      sheet.fillRect(0, 0, size, size);
+      sheet.globalCompositeOperation = 'lighter';
+      sheet.globalAlpha = 1 / (i + 1);
+    }
+    sheet.drawImage(canvas, 0, 0);
+  }
+  hide(false);
+  renderer.shadowMap.enabled = false;
+
+  // 2. Buyumning o'zi
+  scene.remove(ground, lamp, lamp.target);
+  scene.add(props.group);
+  props.shadow.visible = false;
+  scene.environmentRotation.set(model.tilt, 0.5, 0);
+  renderer.render(scene, camera);
+  photo.filter = 'blur(' + size * 0.004 + 'px)';
+  photo.drawImage(sheet.canvas, 0, 0);
+  photo.filter = 'none';
+  photo.drawImage(canvas, 0, 0);
+  scene.environmentRotation.set(0, 0, 0);
+  props.shadow.visible = true;
+  scene.remove(model.group);
+  return photo.canvas.toDataURL('image/webp', quality);
+};
+const jewelOf = (slug) => products.find((p) => p.slug === slug).jewel;
 const lookOf = (slug, metal) => {
   const { look } = products.find((p) => p.slug === slug);
   return { size: 17, ...look, metal: metal.metal, accent: metal.accent ?? null };
@@ -53,8 +126,21 @@ window.still = (look, views, size) => {
   model.dispose();
   return urls;
 };
-window.product = (slug, metal, views, size) => window.still(lookOf(slug, metal), views, size);
+window.jewel = (look, metal, views, size) => {
+  const model = createJewelModel(look, metal);
+  const urls = views.map((view) => drawJewel(model, view, size));
+  model.dispose();
+  return urls;
+};
+window.product = (slug, metal, views, size) =>
+  jewelOf(slug) ? window.jewel(jewelOf(slug), metal.metal, views, size) : window.still(lookOf(slug, metal), views, size);
 window.frames = (slug, metal, count, size) => {
+  if (jewelOf(slug)) {
+    const model = createJewelModel(jewelOf(slug), metal.metal);
+    const urls = Array.from({ length: count }, (_, i) => drawJewel(model, 'side', size, (i / count) * Math.PI * 2, 0.8));
+    model.dispose();
+    return urls;
+  }
   const model = createRingModel(lookOf(slug, metal));
   const urls = Array.from({ length: count }, (_, i) => draw(model, 'side', size, (i / count) * Math.PI * 2, 0.8));
   model.dispose();

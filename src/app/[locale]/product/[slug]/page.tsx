@@ -10,7 +10,7 @@ import type { Locale } from '@/lib/locale';
 import { pick } from '@/lib/locale';
 import { formatPrice } from '@/lib/money';
 import { alternates, jsonLd, localePath, siteUrl } from '@/lib/seo';
-import { getCards, getProduct } from '@/server/catalog';
+import { getCards, getProduct, sameKind } from '@/server/catalog';
 import { getSettings } from '@/server/settings';
 
 type Props = { params: Promise<{ locale: Locale; slug: string }> };
@@ -38,7 +38,7 @@ export default async function ProductPage({ params }: Props) {
   const [t, settings, sameCollection] = await Promise.all([
     getTranslations('product'),
     getSettings(),
-    getCards(locale, { id: { not: product.id }, OR: [...(product.collection ? [{ collection: { slug: product.collection.slug } }] : []), ...(product.stone ? [{ gemstone: { code: product.stone.code } }] : [{ gemstoneId: null }])] }),
+    getCards(locale, { id: { not: product.id }, AND: [sameKind(product.kind)], ...(product.kind === 'ring' && { OR: [...(product.collection ? [{ collection: { slug: product.collection.slug } }] : []), ...(product.stone ? [{ gemstone: { code: product.stone.code } }] : [{ gemstoneId: null }])] }) }),
   ]);
   const { delivery } = settings;
   const price = (value: number) => formatPrice(value, locale);
@@ -49,7 +49,7 @@ export default async function ProductPage({ params }: Props) {
       <div className="mt-16 flex flex-col gap-20 md:mt-24 md:gap-28">
         <div className="shell grid gap-x-16 gap-y-12 lg:grid-cols-[7fr_5fr]">
           <section>
-            <h2 className="text-[2rem] md:text-[2.5rem]">{t('about')}</h2>
+            <h2 className="text-[2rem] md:text-[2.5rem]">{t(`about_${product.kind}`)}</h2>
             <div className="prose-lux mt-5 md:text-base">{product.description.split('\n\n').map((part) => <p key={part}>{part}</p>)}</div>
           </section>
           <div>
@@ -63,7 +63,7 @@ export default async function ProductPage({ params }: Props) {
           </div>
         </div>
         <div className="shell"><Reviews productId={product.id} reviews={product.reviews} /></div>
-        <ProductRow title={t('similar')} products={sameCollection} />
+        <ProductRow title={t(`similar_${product.kind}`)} products={sameCollection} />
         <PersonalRow mode="recent" exclude={product.id} />
       </div>
       <script

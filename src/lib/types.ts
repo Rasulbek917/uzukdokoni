@@ -1,3 +1,4 @@
+import type { ProductKind } from './product-kind';
 import type { DeliveryMethodId, PaymentMethodId } from './order';
 
 export interface MetalDot {
@@ -51,6 +52,7 @@ export interface ProductReview {
 }
 
 export interface ProductDetail extends ProductCard {
+  kind: ProductKind;
   description: string;
   care: string;
   gender: 'WOMEN' | 'MEN' | 'UNISEX' | 'COUPLE';

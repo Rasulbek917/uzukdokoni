@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import type { Localized } from '@/lib/locale';
+import { MAX_RING_SIZE } from '@/lib/product-kind';
 import type { RingOptions } from '@/lib/ring-config';
 import { METAL_CODES, type Pattern, type RingShape } from '@/lib/ring-look';
 import { db } from './db';
@@ -14,7 +15,7 @@ export const getRingOptions = cache(async (): Promise<RingOptions> => {
     db.metal.findMany({ where: { active: true, configurable: true }, orderBy: order }),
     db.goldPurity.findMany({ where: { active: true }, orderBy: { value: 'asc' } }),
     db.gemstone.findMany({ where: { active: true }, orderBy: order, include: { prices: { orderBy: { milliCt: 'asc' } } } }),
-    db.ringSize.findMany({ where: { active: true }, orderBy: { value: 'asc' } }),
+    db.ringSize.findMany({ where: { active: true, value: { lte: MAX_RING_SIZE } }, orderBy: { value: 'asc' } }),
     getSettings(),
   ]);
   return {

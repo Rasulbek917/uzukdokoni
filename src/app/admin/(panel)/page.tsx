@@ -7,7 +7,8 @@ import { TrendChart } from '@/components/admin/trend-chart';
 import { PRODUCTION, STATUS } from '@/lib/admin-labels';
 import { cn } from '@/lib/cn';
 import { formatDate, pick } from '@/lib/locale';
-import { formatDecimal, formatNumber, formatPrice } from '@/lib/money';
+import { formatNumber, formatPrice } from '@/lib/money';
+import { formatSize } from '@/lib/product-kind';
 import { staffPage } from '@/server/admin';
 import { db } from '@/server/db';
 import { parsePeriod, SOLD, today, within } from '@/server/reports';
@@ -100,7 +101,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </Panel>
           <Panel title="Kam qolganlar" action={admin && <Link href="/admin/stock?low=1" className="link-line">Ombor</Link>}>
             {!low.length && <p className="text-sm text-muted">Hamma variant yetarli</p>}
-            <ul className="-my-1">{low.map((v) => <li key={v.id} className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 text-sm last:border-0"><span className="min-w-0"><span className="block truncate">{pick(v.name, 'uz')}</span><span className="text-xs text-muted">{pick(v.metal, 'uz')} · {v.purity}{v.size ? ` · ${formatDecimal(v.size / 10, 'uz')}` : ''}</span></span><span className={cn('whitespace-nowrap', v.quantity ? 'tabular-nums' : 'text-danger')}>{v.quantity ? `${v.quantity} dona` : 'Tugagan'}</span></li>)}</ul>
+            <ul className="-my-1">{low.map((v) => <li key={v.id} className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 text-sm last:border-0"><span className="min-w-0"><span className="block truncate">{pick(v.name, 'uz')}</span><span className="text-xs text-muted">{pick(v.metal, 'uz')} · {v.purity}{v.size ? ` · ${formatSize(v.size, 'uz')}` : ''}</span></span><span className={cn('whitespace-nowrap', v.quantity ? 'tabular-nums' : 'text-danger')}>{v.quantity ? `${v.quantity} dona` : 'Tugagan'}</span></li>)}</ul>
           </Panel>
         </div>
       </div>

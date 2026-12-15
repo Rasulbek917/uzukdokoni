@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { formatPhone } from '@/lib/phone';
+import { RINGS_HREF } from '@/lib/product-kind';
 import type { Navigation } from '@/server/content';
 import { Logo } from './logo';
 
@@ -12,7 +13,7 @@ export function Footer({ nav }: { nav: Navigation }) {
     {
       title: t('shop'),
       links: [
-        { label: t('allRings'), href: '/catalog' },
+        { label: t('allRings'), href: RINGS_HREF },
         ...nav.categories.filter((c) => !c.child).map((c) => ({ label: c.name, href: c.href })),
         { label: t('collections'), href: '/collections' },
       ],

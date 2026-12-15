@@ -9,6 +9,7 @@ import { Link, usePathname } from '@/i18n/routing';
 import { cn } from '@/lib/cn';
 import { EASE } from '@/lib/motion';
 import { formatPhone } from '@/lib/phone';
+import { JEWEL_CATEGORIES, RINGS, RINGS_HREF } from '@/lib/product-kind';
 import type { Navigation } from '@/server/content';
 import { useShop, useUi } from '@/store/shop';
 import { LocaleSwitch } from './locale-switch';
@@ -47,10 +48,11 @@ export function Header({ nav }: { nav: Navigation }) {
     timer.current = setTimeout(() => setMenu(key), delay);
   }, []);
 
-  const items = [
+  // Uzuk turlari «Uzuklar» panelida ham bor: qatorga faqat keng ekranda chiqadi
+  const items: { key: string; label: string; href: string; panel: boolean; wide?: boolean }[] = [
     { key: 'collections', label: t('collections'), href: '/collections', panel: true },
-    { key: 'rings', label: t('rings'), href: '/catalog', panel: true },
-    ...nav.categories.filter((c) => c.inNav).map((c) => ({ key: c.slug, label: c.name, href: c.href, panel: !c.external })),
+    { key: 'rings', label: t('rings'), href: RINGS_HREF, panel: true },
+    ...nav.categories.filter((c) => c.inNav).map((c) => ({ key: c.slug, label: c.name, href: c.href, panel: !c.external, wide: !JEWEL_CATEGORIES.includes(c.slug) })),
     { key: 'new', label: t('newArrivals'), href: '/catalog?new=1', panel: false },
     { key: 'sale', label: t('sale'), href: '/catalog?sale=1', panel: false },
     { key: 'custom', label: t('custom'), href: '/custom-ring', panel: false },
@@ -115,7 +117,7 @@ export function Header({ nav }: { nav: Navigation }) {
         <nav aria-label={t('catalog')} className="hidden border-b border-line lg:block">
           <ul className="shell flex h-12 items-center justify-center gap-[clamp(0.875rem,1.8vw,2.25rem)]">
             {items.map((item) => (
-              <li key={item.key} className="flex h-full items-center" onMouseEnter={() => show(item.panel ? item.key : null, menu ? 60 : 130)}>
+              <li key={item.key} className={cn('h-full items-center', item.wide ? 'hidden min-[1800px]:flex' : 'flex')} onMouseEnter={() => show(item.panel ? item.key : null, menu ? 60 : 130)}>
                 <Link href={item.href} className="link-line caps text-[0.625rem] whitespace-nowrap xl:text-[0.6875rem] 2xl:text-xs" onClick={() => show(null, 0)}>{item.label}</Link>
                 {item.panel && (
                   <button type="button" aria-label={`${item.label}: ${t('menu')}`} aria-expanded={menu === item.key} onClick={() => show(menu === item.key ? null : item.key, 0)} className="-mr-1 grid h-8 w-5 place-items-center">
@@ -171,7 +173,7 @@ function MegaPanel({ menu, nav }: { menu: string; nav: Navigation }) {
     );
   }
   const category = nav.categories.find((item) => item.slug === menu);
-  const base = category ? `category=${category.slug}&` : '';
+  const base = `category=${category?.slug ?? RINGS}&`;
   const picture = (slug: string) => nav.categories.find((item) => item.slug === slug)?.image;
   const image = picture(hovered ?? menu) ?? picture('unashtiruv') ?? nav.categories[0]?.image;
   const metal = { YELLOW: 'yellow', WHITE: 'white', ROSE: 'rose', TWO_TONE: 'twoTone' } as const;
@@ -185,12 +187,12 @@ function MegaPanel({ menu, nav }: { menu: string; nav: Navigation }) {
       {category ? (
         <Column title={t('byCollection')} links={nav.collections.map((item) => ({ label: item.name, href: `/catalog?${base}collection=${item.slug}` }))} />
       ) : (
-        <Column title={t('byCategory')} onHover={setHovered} links={nav.categories.map((item) => ({ key: item.slug, label: item.name, href: item.href }))} />
+        <Column title={t('byCategory')} onHover={setHovered} links={nav.categories.filter((item) => !JEWEL_CATEGORIES.includes(item.slug)).map((item) => ({ key: item.slug, label: item.name, href: item.href }))} />
       )}
       <Column title={t('byMetal')} links={nav.metals.map((code) => ({ label: c(metal[code]), href: `/catalog?${base}metal=${code}` }))} />
       <Column title={t('byStone')} links={[...nav.stones.map((s) => ({ label: s.name, href: `/catalog?${base}stone=${s.code}` })), { label: c('noStone'), href: `/catalog?${base}stone=NONE` }]} />
       <Column title={t('byPrice')} links={prices.map((p) => ({ label: p.label, href: `/catalog?${base}${p.query}` }))}>
-        <Link href={category ? category.href : '/catalog'} className="link-line mt-6 inline-block text-[0.8125rem] font-semibold">{category ? category.name : t('allRings')}</Link>
+        <Link href={category ? category.href : RINGS_HREF} className="link-line mt-6 inline-block text-[0.8125rem] font-semibold">{category ? category.name : t('allRings')}</Link>
       </Column>
       <PanelImage src={image} />
     </div>

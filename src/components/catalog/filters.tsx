@@ -2,11 +2,11 @@
 import { Check, ChevronDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
-import { sizeLabel } from '@/components/product/purchase';
 import { MetalSwatch } from '@/components/ui/bits';
 import { GENDER_FILTERS, METAL_FILTERS, type CatalogFilter } from '@/lib/catalog';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/money';
+import { formatSize, JEWEL_CATEGORIES } from '@/lib/product-kind';
 import type { Facets } from '@/server/catalog';
 
 type Change = (patch: Partial<CatalogFilter>) => void;
@@ -17,6 +17,12 @@ const METALS = {
   TWO_TONE: { label: 'twoTone', hex: '#DCDBD7', accent: '#D9AE62' },
 } as const;
 const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
+
+/** Uzuk bo'limlari olib tashlansa, uzuk o'lchami ham tozalanadi: aks holda natija doim bo'sh chiqardi. */
+const pickCategory = (filter: CatalogFilter, value: string): Partial<CatalogFilter> => {
+  const category = toggle(filter.category, value);
+  return { category, ...(category.length && category.every((slug) => JEWEL_CATEGORIES.includes(slug)) && { size: [] }) };
+};
 
 export function useChips(filter: CatalogFilter, facets: Facets, change: Change) {
   const t = useTranslations('catalog');
@@ -32,7 +38,7 @@ export function useChips(filter: CatalogFilter, facets: Facets, change: Change) 
   add('metal', (value) => t(METALS[value as 'YELLOW'].label));
   add('purity', (value) => card('purity', { value }));
   add('stone', (value) => (value === 'NONE' ? t('noStone') : named(facets.stones)(value)));
-  add('size', (value) => t('sizeChip', { value: sizeLabel(value, locale) }));
+  add('size', (value) => t('sizeChip', { value: formatSize(value, locale) }));
   add('gender', (value) => t(value as 'women'));
   if (filter.priceMin !== null || filter.priceMax !== null)
     chips.push({ key: 'price', label: t('priceChip', { from: filter.priceMin === null ? '…' : formatNumber(filter.priceMin), to: filter.priceMax === null ? '…' : formatNumber(filter.priceMax) }), remove: () => change({ priceMin: null, priceMax: null }) });
@@ -48,10 +54,12 @@ export function useChips(filter: CatalogFilter, facets: Facets, change: Change) 
 export function Filters({ filter, facets, change }: { filter: CatalogFilter; facets: Facets; change: Change }) {
   const t = useTranslations('catalog');
   const locale = useLocale();
+  // Faqat bilaguzuk yoki zanjir tanlanganda uzuk o'lchami kerak emas
+  const rings = !filter.category.length || filter.category.some((slug) => !JEWEL_CATEGORIES.includes(slug));
   return (
     <div className="[&>details:first-child]:border-t-0">
       <Section title={t('category')} open>
-        {facets.categories.map((o) => <Tick key={o.value} label={o.label} nested={Boolean(o.parentId)} checked={filter.category.includes(o.value)} onChange={() => change({ category: toggle(filter.category, o.value) })} />)}
+        {facets.categories.map((o) => <Tick key={o.value} label={o.label} nested={Boolean(o.parentId)} checked={filter.category.includes(o.value)} onChange={() => change(pickCategory(filter, o.value))} />)}
       </Section>
       <Section title={t('price')} open>
         <Range key={`${filter.priceMin}-${filter.priceMax}`} label={t('price')} bounds={facets.price} value={[filter.priceMin, filter.priceMax]} onChange={([priceMin, priceMax]) => change({ priceMin, priceMax })} />
@@ -71,11 +79,11 @@ export function Filters({ filter, facets, change }: { filter: CatalogFilter; fac
           <Tick key={o.value} checked={filter.stone.includes(o.value)} onChange={() => change({ stone: toggle(filter.stone, o.value) })} label={<span className="flex items-center gap-2.5">{o.hex ? <MetalSwatch hex={o.hex} size={16} /> : <span className="h-4 w-4 rounded-full border border-dashed border-line-strong" />}{o.label}</span>} />
         ))}
       </Section>
-      <Section title={t('size')} open={filter.size.length > 0}>
+      {rings && <Section title={t('size')} open={filter.size.length > 0}>
         <div className="grid grid-cols-5 gap-1.5">
-          {facets.sizes.map((value) => <button key={value} type="button" aria-pressed={filter.size.includes(value)} onClick={() => change({ size: toggle(filter.size, value) })} className="choice min-w-0 px-1 text-[0.8125rem] tabular-nums">{sizeLabel(value, locale)}</button>)}
+          {facets.sizes.map((value) => <button key={value} type="button" aria-pressed={filter.size.includes(value)} onClick={() => change({ size: toggle(filter.size, value) })} className="choice min-w-0 px-1 text-[0.8125rem] tabular-nums">{formatSize(value, locale)}</button>)}
         </div>
-      </Section>
+      </Section>}
       <Section title={t('gender')} open={filter.gender.length > 0}>
         {GENDER_FILTERS.map((value) => <Tick key={value} label={t(value)} checked={filter.gender.includes(value)} onChange={() => change({ gender: toggle(filter.gender, value) })} />)}
       </Section>

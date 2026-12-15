@@ -20,7 +20,12 @@ export async function api<T>(url: string, options: { method?: string; json?: unk
     if ((error as Error).name === 'AbortError') throw error;
     throw new ClientError('network');
   }
+  if (response.ok) {
+    // Javob yarmida uzilsa (sahifa almashdi, aloqa uzildi), bo'sh qiymat emas, xato qaytadi
+    return (await response.json().catch(() => {
+      throw new ClientError('network');
+    })) as T;
+  }
   const data = (await response.json().catch(() => null)) as { error?: string; details?: unknown } | null;
-  if (!response.ok) throw new ClientError(data?.error ?? 'server', data?.details);
-  return data as T;
+  throw new ClientError(data?.error ?? 'server', data?.details);
 }

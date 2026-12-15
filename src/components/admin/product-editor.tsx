@@ -9,7 +9,8 @@ import { GENDER, PRODUCT_STATUS } from '@/lib/admin-labels';
 import type { ProductInput, VariantInput } from '@/lib/admin-product';
 import { SHAPE_OPTIONS } from '@/lib/admin-resources';
 import { cn } from '@/lib/cn';
-import { formatDecimal, formatPrice } from '@/lib/money';
+import { formatPrice } from '@/lib/money';
+import { formatSize } from '@/lib/product-kind';
 import { Head, Panel } from './bits';
 import { Check, Confirm, LocalizedInput, NumberInput, UploadButton } from './inputs';
 import { useSave } from './use-save';
@@ -176,7 +177,7 @@ function Variants({ value, sku, lists, errors, onChange }: { value: VariantInput
         <div className="mt-4 grid gap-3">
           {chips('Metall', lists.metals.map((m) => ({ id: m.id, name: <><MetalSwatch hex={m.hex} accent={m.accent} />{m.name}</> })), metals, setMetals)}
           {chips('Proba', lists.purities.map((p) => ({ id: p.id, name: p.value })), purities, setPurities)}
-          {chips('O‘lcham', lists.sizes.map((s) => ({ id: s.id, name: formatDecimal(s.value / 10, 'uz') })), sizes, setSizes)}
+          {chips('O‘lcham', lists.sizes.map((s) => ({ id: s.id, name: formatSize(s.value, 'uz') })), sizes, setSizes)}
           <div className="mt-2 flex flex-wrap items-end gap-3">
             <label className="grid gap-1 text-sm text-muted">Vazni, g<NumberInput scale={1000} value={weightMg} onChange={setWeight} className="w-28! text-ink" /></label>
             <label className="grid gap-1 text-sm text-muted">Narxi, so‘m<NumberInput money value={price} onChange={setPrice} className="w-44! text-ink" /></label>
@@ -195,7 +196,7 @@ function Variants({ value, sku, lists, errors, onChange }: { value: VariantInput
                 {value.map((row, index) => {
                   const metal = lists.metals.find((m) => m.id === row.metalId);
                   const size = lists.sizes.find((s) => s.id === row.sizeId);
-                  const name = `${metal?.name ?? ''} ${lists.purities.find((p) => p.id === row.purityId)?.value ?? ''}${size ? ` / ${formatDecimal(size.value / 10, 'uz')}` : ''}`;
+                  const name = `${metal?.name ?? ''} ${lists.purities.find((p) => p.id === row.purityId)?.value ?? ''}${size ? ` / ${formatSize(size.value, 'uz')}` : ''}`;
                   return (
                     <tr key={row.id ?? `${row.metalId}${row.purityId}${row.sizeId}`} className={cn('border-b border-line', !row.active && 'opacity-55')}>
                       <td className="whitespace-nowrap"><span className="inline-flex items-center gap-2">{metal && <MetalSwatch hex={metal.hex} accent={metal.accent} />}{name}</span></td>

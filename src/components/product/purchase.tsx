@@ -12,10 +12,9 @@ import { api, ClientError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import type { Locale } from '@/lib/locale';
 import { oneClickSchema } from '@/lib/order';
+import { formatSize } from '@/lib/product-kind';
 import type { ProductDetail, Variant } from '@/lib/types';
 import { useShop, useUi } from '@/store/shop';
-
-export const sizeLabel = (size: number, locale: string) => (size / 10).toFixed(1).replace(/\.0$/, '').replace('.', locale === 'en' ? '.' : ',');
 
 /** Metall, proba va o'lcham tanlovi. O'lcham ataylab oldindan tanlanmaydi: uni mijoz biladi. */
 export function useSelection(product: ProductDetail, initialMetal?: string | null) {
@@ -60,6 +59,7 @@ export function VariantPicker({ product, selection, missing }: { product: Produc
   const c = useTranslations('card');
   const locale = useLocale();
   const { metal, purity, size, purities, group, sized } = selection;
+  const ring = product.kind === 'ring';
   return (
     <div className="space-y-6">
       <Choices label={t('metal')} value={product.metals.find((m) => m.code === metal)?.name}>
@@ -75,15 +75,16 @@ export function VariantPicker({ product, selection, missing }: { product: Produc
       {sized && (
         <div>
           <Choices
-            label={t('size')} value={size ? sizeLabel(size, locale) : undefined}
-            aside={<Link href="/size-guide" target="_blank" className="link-line text-xs font-semibold">{t('sizeGuide')}</Link>}
+            label={t(ring ? 'size' : 'length')} value={size ? formatSize(size, locale, product.kind) : undefined}
+            aside={ring && <Link href="/size-guide" target="_blank" className="link-line text-xs font-semibold">{t('sizeGuide')}</Link>}
           >
             {group.map((v) => (
               <button key={v.id} type="button" role="radio" aria-checked={v.size === size} data-soldout={v.stock < 1} title={v.stock < 1 ? t('outOfStock') : undefined} onClick={() => selection.setSize(v.size)} className={cn('choice min-w-13 px-2 tabular-nums', missing && !size && 'border-danger')}>
-                {sizeLabel(v.size!, locale)}
+                {formatSize(v.size!, locale, product.kind)}
               </button>
             ))}
           </Choices>
+          {product.kind !== 'ring' && <p className="mt-2.5 text-[0.8125rem] text-muted">{t(`lengthHint_${product.kind}`)}</p>}
           {missing && !size && <p role="alert" className="mt-2 text-sm text-danger">{t('chooseSize')}</p>}
         </div>
       )}

@@ -73,7 +73,7 @@ function engravingStrip(band: Band, { text }: Engraving, relief: Relief) {
 }
 
 /** Tosh konturi bo'ylab devor: har qatlam — siljish, masshtab va balandlik. */
-function collar(stone: Stone, layers: { grow: number; scale?: number; y: number }[]): BufferGeometry {
+export function collar(stone: Stone, layers: { grow: number; scale?: number; y: number }[]): BufferGeometry {
   const count = 96;
   const positions: number[] = [];
   const indices: number[] = [];
@@ -94,7 +94,7 @@ function collar(stone: Stone, layers: { grow: number; scale?: number; y: number 
 }
 
 /** Tosh atrofidagi changaklar. `foot` — pastki uchi, tosh masshtabida. */
-function prongs(
+export function prongs(
   out: BufferGeometry[],
   stone: Stone,
   degrees: number[],
@@ -114,6 +114,36 @@ function prongs(
       ),
     );
   }
+}
+
+/** Markaziy tosh atrofidagi mayda brilliantlar va ularning o'rindig'i. */
+export function halo(
+  stone: Stone,
+  level: number,
+  solid: BufferGeometry[],
+  beads: { at: Vector3; radius: number }[],
+  add: (accent: Stone, x: number, y: number, z: number) => void,
+) {
+  const accent = stoneSize('ROUND', 0.0062); // radiusi ~0,6 mm
+  const ring = outline(stone, 0.86, 360);
+  const length = ring.reduce((sum, p, i) => sum + p.distanceTo(ring[(i + 1) % 360]!), 0);
+  const count = Math.round(length / (accent.a * 2.16));
+  const places = outline(stone, 0.86, count);
+  places.forEach(({ x, z }, i) => {
+    add(accent, x, level, z);
+    const next = places[(i + 1) % count]!;
+    const middle = new Vector3((x + next.x) / 2, 0, (z + next.z) / 2);
+    const outward = new Vector3(next.z - z, 0, x - next.x).normalize();
+    for (const shift of [-0.42, 0.42])
+      beads.push({ at: middle.clone().addScaledVector(outward, shift).setY(level + 0.1), radius: 0.14 });
+  });
+  const seat = (grow: number, y: number, thick: number, flat: number) => {
+    const tube = loop(outline(stone, grow, 96), thick).scale(1, flat, 1);
+    solid.push(tube.translate(0, y, 0));
+  };
+  seat(0.86, level - 0.52, 0.5, 0.55);
+  seat(0.86 + accent.a + 0.04, level - 0.16, 0.15, 1.6);
+  seat(0.86 - accent.a - 0.04, level - 0.16, 0.13, 1.4);
 }
 
 export function createRingModel(look: RingLook): RingModel {
@@ -285,27 +315,9 @@ function createSingle(look: RingLook): RingModel {
     addStone(stone, gemLook.type, 5, (mesh) => mesh.position.setY(girdle));
 
     if (shape === 'HALO') {
-      const accent = stoneSize('ROUND', 0.0062); // radiusi ~0,6 mm
-      const ring = outline(stone, 0.86, 360);
-      const length = ring.reduce((sum, p, i) => sum + p.distanceTo(ring[(i + 1) % 360]!), 0);
-      const count = Math.round(length / (accent.a * 2.16));
-      const halo = outline(stone, 0.86, count);
-      const level = girdle - 0.12;
-      halo.forEach(({ x, z }, i) => {
-        addStone(accent, 'DIAMOND', 3, (mesh) => mesh.position.set(x, level, z));
-        const next = halo[(i + 1) % count]!;
-        const middle = new Vector3((x + next.x) / 2, 0, (z + next.z) / 2);
-        const outward = new Vector3(next.z - z, 0, x - next.x).normalize();
-        for (const shift of [-0.42, 0.42])
-          beads.push({ at: middle.clone().addScaledVector(outward, shift).setY(level + 0.1), radius: 0.14 });
-      });
-      const seat = (grow: number, y: number, thick: number, flat: number) => {
-        const tube = loop(outline(stone, grow, 96), thick).scale(1, flat, 1);
-        solid.push(tube.translate(0, y, 0));
-      };
-      seat(0.86, level - 0.52, 0.5, 0.55);
-      seat(0.86 + accent.a + 0.04, level - 0.16, 0.15, 1.6);
-      seat(0.86 - accent.a - 0.04, level - 0.16, 0.13, 1.4);
+      halo(stone, girdle - 0.12, solid, beads, (accent, x, y, z) =>
+        addStone(accent, 'DIAMOND', 3, (mesh) => mesh.position.set(x, y, z)),
+      );
     }
 
     if (look.sides) {

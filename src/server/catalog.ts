@@ -1,7 +1,9 @@
 import 'server-only';
+import { getTranslations } from 'next-intl/server';
 import type { Prisma } from '@/generated/prisma/client';
 import { PAGE_SIZE, type CatalogFilter } from '@/lib/catalog';
-import { pick } from '@/lib/locale';
+import { pick, type Locale } from '@/lib/locale';
+import { JEWEL_CATEGORIES, kindOf, MAX_RING_SIZE, RINGS, type ProductKind } from '@/lib/product-kind';
 import { normalizeText } from '@/lib/search-text';
 import type { ProductCard, ProductDetail } from '@/lib/types';
 import { db } from './db';
@@ -57,14 +59,21 @@ const ORDER: Record<CatalogFilter['sort'], Prisma.ProductOrderByWithRelationInpu
   discount: [{ discountPct: 'desc' }, { popularity: 'desc' }],
 };
 
+const jewel = { categories: { some: { category: { slug: { in: JEWEL_CATEGORIES } } } } } satisfies Prisma.ProductWhereInput;
+export const ringsOnly: Prisma.ProductWhereInput = { NOT: jewel };
+/** Bir turdagi buyumlar: uzukka uzuk, bilaguzukka bilaguzuk taklif qilinadi. */
+export const sameKind = (kind: ProductKind): Prisma.ProductWhereInput =>
+  kind === 'ring' ? ringsOnly : { categories: { some: { category: { slug: JEWEL_CATEGORIES[kind === 'bracelet' ? 0 : 1]! } } } };
+
 export function catalogWhere(filter: CatalogFilter): Prisma.ProductWhereInput {
   const and: Prisma.ProductWhereInput[] = [{ status: 'ACTIVE' }];
   for (const word of normalizeText(filter.q).split(' ').filter(Boolean)) and.push({ searchText: { contains: word } });
   if (filter.category.length)
     and.push({
-      categories: {
-        some: { category: { active: true, OR: [{ slug: { in: filter.category } }, { parent: { slug: { in: filter.category } } }] } },
-      },
+      OR: [
+        { categories: { some: { category: { active: true, OR: [{ slug: { in: filter.category } }, { parent: { slug: { in: filter.category } } }] } } } },
+        ...(filter.category.includes(RINGS) ? [ringsOnly] : []),
+      ],
     });
   if (filter.collection.length) and.push({ collection: { slug: { in: filter.collection } } });
   if (filter.stone.length)
@@ -92,7 +101,11 @@ export function catalogWhere(filter: CatalogFilter): Prisma.ProductWhereInput {
       ],
     });
   if (filter.purity.length) variant.push({ purity: { value: { in: filter.purity } } });
-  if (filter.size.length) variant.push({ size: { value: { in: filter.size } } });
+  if (filter.size.length) {
+    // 17 — uzukda diametr, bilaguzukda uzunlik: o'lcham filtri faqat uzuklarga tegishli
+    and.push(ringsOnly);
+    variant.push({ size: { value: { in: filter.size } } });
+  }
   if (filter.priceMin !== null) variant.push({ price: { gte: Math.round(filter.priceMin) } });
   if (filter.priceMax !== null) variant.push({ price: { lte: Math.round(filter.priceMax) } });
   if (filter.weightMin !== null) variant.push({ weightMg: { gte: Math.round(filter.weightMin * 1000) } });
@@ -172,7 +185,7 @@ export async function getProduct(slug: string, locale: string): Promise<ProductD
   );
   const category = row.categories[0]?.category;
   return {
-    ...card, description: pick(row.description, locale), care: pick(row.care, locale), gender: row.gender,
+    ...card, kind: kindOf(row.categories.map((c) => c.category.slug)), description: pick(row.description, locale), care: pick(row.care, locale), gender: row.gender,
     stone: row.gemstone && {
       code: row.gemstone.code, name: pick(row.gemstone.name, locale), hex: row.gemstone.hex, shape: row.stoneShape, milliCt: row.stoneMilliCt,
     },
@@ -194,18 +207,22 @@ export async function getProduct(slug: string, locale: string): Promise<ProductD
 }
 
 export async function getFacets(locale: string) {
+  const t = await getTranslations({ locale: locale as Locale, namespace: 'catalog' });
   const order = { sortOrder: 'asc' } as const;
   const [categories, collections, sizes, purities, gemstones, range, weight] = await Promise.all([
     db.category.findMany({ where: { active: true, href: null }, orderBy: order }),
     db.collection.findMany({ where: { active: true }, orderBy: order }),
-    db.ringSize.findMany({ where: { active: true, variants: { some: { product: { status: 'ACTIVE' } } } }, orderBy: { value: 'asc' } }),
+    db.ringSize.findMany({ where: { active: true, value: { lte: MAX_RING_SIZE }, variants: { some: { product: { status: 'ACTIVE', ...ringsOnly } } } }, orderBy: { value: 'asc' } }),
     db.goldPurity.findMany({ where: { active: true }, orderBy: { value: 'asc' } }),
     db.gemstone.findMany({ where: { active: true }, orderBy: order }),
     db.product.aggregate({ where: { status: 'ACTIVE' }, _min: { minPrice: true }, _max: { minPrice: true } }),
     db.productVariant.aggregate({ where: { active: true, product: { status: 'ACTIVE' } }, _min: { weightMg: true }, _max: { weightMg: true } }),
   ]);
   return {
-    categories: categories.map((c) => ({ value: c.slug, label: pick(c.name, locale), description: pick(c.description, locale), parentId: c.parentId })),
+    categories: [
+      { value: RINGS, label: t('rings'), description: t('ringsLead'), parentId: null },
+      ...categories.map((c) => ({ value: c.slug, label: pick(c.name, locale), description: pick(c.description, locale), parentId: c.parentId })),
+    ],
     collections: collections.map((c) => ({ value: c.slug, label: c.name, description: pick(c.description, locale) })),
     sizes: sizes.map((s) => s.value),
     purities: purities.map((p) => p.value),

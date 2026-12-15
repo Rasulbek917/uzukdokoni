@@ -6,34 +6,48 @@ import { Link } from '@/i18n/routing';
 import { cn } from '@/lib/cn';
 import type { HomeData } from '@/server/content';
 
-/** Kategoriyalar soni admin panelda o'zgaradi: birinchi ikkitasi yirik, qolganlari bir tekis qatorda. */
+/** Birinchi ikkitasi yirik, qolganlari 3–5 tadan qatorlarga teng bo'linadi: nechta bo'lmasin, bo'sh joy qolmaydi. */
+function rowSizes(count: number): number[] {
+  if (count <= 4) return Array.from({ length: count }, () => count);
+  const rest = count - 2;
+  const rows = Math.ceil(rest / 5);
+  const sizes = Array.from({ length: rows }, (_, row) => Math.floor((rest + row) / rows));
+  return [2, 2, ...sizes.flatMap((size) => Array.from({ length: size }, () => size))];
+}
+
 export function Categories({ items }: { items: HomeData['categories'] }) {
   const t = useTranslations('home');
-  const large = items.length > 4 ? 2 : 0;
+  const sizes = rowSizes(items.length);
   return (
     <section className="shell">
       <h2 className="sr-only">{t('categories')}</h2>
-      <ul className="grid grid-cols-2 gap-x-3 gap-y-7 md:grid-cols-10 md:gap-x-5 md:gap-y-10">
-        {items.map((item, index) => (
-          <Reveal as="li" key={item.slug} index={index} className={cn(index < large ? 'col-span-1 md:col-span-5' : large && (items.length - large) % 5 === 0 ? 'md:col-span-2' : 'md:col-span-3', index === items.length - 1 && items.length % 2 === 1 && 'max-md:col-span-2')}>
-            <Link href={item.href} className="group block">
-              <div className={cn('relative overflow-hidden bg-ivory', index < large ? 'aspect-[4/5] md:aspect-[5/4]' : 'aspect-[4/5]', index === items.length - 1 && items.length % 2 === 1 && 'max-md:aspect-[5/4]')}>
-                {item.image && (
-                  <Image
-                    src={item.image} alt="" fill
-                    sizes={index < large ? '(min-width: 768px) 50vw, 50vw' : '(min-width: 768px) 20vw, 50vw'}
-                    className="object-cover object-[50%_38%] transition-transform duration-[900ms] ease-lux group-hover:scale-[1.05]"
-                  />
-                )}
-              </div>
-              <h3 className={cn('mt-3.5 w-fit text-[1.25rem] md:mt-4', index < large ? 'md:text-[2rem]' : 'md:text-[1.375rem]')}><span className="link-line">{item.name}</span></h3>
-            </Link>
-          </Reveal>
-        ))}
+      <ul className="flex flex-wrap gap-x-3 gap-y-7 md:gap-x-5 md:gap-y-10">
+        {items.map((item, index) => {
+          const size = sizes[index]!;
+          const wide = index === items.length - 1 && items.length % 2 === 1;
+          return (
+            <Reveal as="li" key={item.slug} index={index} className={cn(wide ? 'max-md:w-full' : 'max-md:w-[calc(50%-0.375rem)]', WIDTHS[size])}>
+              <Link href={item.href} className="group block">
+                <div className={cn('relative overflow-hidden bg-ivory', wide ? 'aspect-[5/4]' : 'aspect-[4/5]', size === 2 ? 'md:aspect-[5/4]' : size === 3 ? 'md:aspect-square' : 'md:aspect-[4/5]')}>
+                  {item.image && (
+                    <Image
+                      src={item.image} alt="" fill sizes={`(min-width: 768px) ${Math.round(100 / size)}vw, ${wide ? 100 : 50}vw`}
+                      className="object-cover object-[50%_38%] transition-transform duration-[900ms] ease-lux group-hover:scale-[1.05]"
+                    />
+                  )}
+                </div>
+                <h3 className={cn('mt-3.5 w-fit text-[1.25rem] md:mt-4', size === 2 ? 'md:text-[2rem]' : 'md:text-[1.375rem]')}><span className="link-line">{item.name}</span></h3>
+              </Link>
+            </Reveal>
+          );
+        })}
       </ul>
     </section>
   );
 }
+const WIDTHS: Record<number, string> = {
+  1: 'md:w-full', 2: 'md:w-[calc((100%-1.26rem)/2)]', 3: 'md:w-[calc((100%-2.51rem)/3)]', 4: 'md:w-[calc((100%-3.76rem)/4)]', 5: 'md:w-[calc((100%-5.01rem)/5)]',
+};
 
 export function ConfiguratorTeaser({ models }: { models: HomeData['models'] }) {
   const t = useTranslations('home');

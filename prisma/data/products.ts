@@ -1,4 +1,7 @@
-import type { MetalCode, RingLook } from '../../src/lib/ring-look';
+import type { GemCode, MetalCode, RingLook, StoneShape } from '../../src/lib/ring-look';
+import type { JewelLook } from '../../src/three/jewel-model';
+import { jewels } from './jewels';
+import { moreRings } from './more-rings';
 
 /** Namuna katalog: uzuk shakli (surat, 360° va GLB shundan yasaladi) va do'kon ma'lumotlari bitta joyda. */
 export interface SeedProduct {
@@ -8,7 +11,13 @@ export interface SeedProduct {
   collection: string;
   gender: 'WOMEN' | 'MEN' | 'UNISEX' | 'COUPLE';
   categories: string[];
-  look: Omit<RingLook, 'metal' | 'size' | 'accent'> & { size?: number };
+  /** Uzuk shakli; bilaguzuk va marjonda o'rniga `jewel` */
+  look?: Omit<RingLook, 'metal' | 'size' | 'accent'> & { size?: number };
+  jewel?: JewelLook;
+  /** Bilaguzuk va marjondagi asosiy tosh. `small` — vazni mayda toshlardan yig'ilgan */
+  gem?: { type: GemCode; shape: StoneShape; carat: number; small?: boolean };
+  /** O'lcham × 10: uzukda diametr (mm), bilaguzuk va marjonda uzunlik (sm) */
+  sizes?: number[];
   metals: { metal: MetalCode; accent?: MetalCode }[];
   purities: (585 | 750)[];
   /** 585 probali sariq oltindagi vazn, gramm */
@@ -27,7 +36,7 @@ const Y = { metal: 'YELLOW' } as const;
 const W = { metal: 'WHITE' } as const;
 const R = { metal: 'ROSE' } as const;
 
-export const products: SeedProduct[] = [
+const rings: SeedProduct[] = [
   {
     slug: 'aurelia-solitaire', sku: 'RL-AU101', name: ['Aurelia Solitaire', 'Aurelia Солитер', 'Aurelia Solitaire'],
     collection: 'aurelia', gender: 'WOMEN', categories: ['unashtiruv', 'brilliant', 'ayollar'],
@@ -425,6 +434,10 @@ export const products: SeedProduct[] = [
     ],
   },
 ];
+
+/** Yangi buyumlar oxirida: avval yozilganlarining tartibi o'zgarmaydi. */
+export const additions: SeedProduct[] = [...moreRings, ...jewels];
+export const products: SeedProduct[] = [...rings, ...additions];
 
 export const metalKey = ({ metal, accent }: { metal: MetalCode; accent?: MetalCode }) =>
   (accent ? `${metal}-${accent}` : metal).toLowerCase();

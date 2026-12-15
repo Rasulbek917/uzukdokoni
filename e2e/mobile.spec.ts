@@ -20,7 +20,7 @@ test('filtrlar pastdan ochiladi va qo‘llanadi', async ({ page }) => {
   await page.getByRole('button', { name: /^Filtrlar/ }).first().click();
   const sheet = page.getByRole('dialog');
   await sheet.getByText('Chegirmada', { exact: true }).first().click();
-  await sheet.getByRole('button', { name: /ta uzukni ko‘rsatish/ }).click();
+  await sheet.getByRole('button', { name: /ta taqinchoqni ko‘rsatish/ }).click();
   await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(/sale=1/);
 });

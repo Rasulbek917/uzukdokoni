@@ -7,6 +7,7 @@ import { useHydrated, useMe } from '@/hooks/use-shop';
 import { Link, usePathname } from '@/i18n/routing';
 import { cn } from '@/lib/cn';
 import { formatPhone } from '@/lib/phone';
+import { RINGS_HREF } from '@/lib/product-kind';
 import type { Navigation } from '@/server/content';
 import { useShop, useUi } from '@/store/shop';
 import { LocaleSwitch } from './locale-switch';
@@ -18,7 +19,7 @@ export function MobileMenu({ nav }: { nav: Navigation }) {
   const open = useUi((s) => s.menu);
   const close = useUi((s) => s.close);
   const main = [
-    { label: t('allRings'), href: '/catalog' },
+    { label: t('allRings'), href: RINGS_HREF },
     ...nav.categories.map((c) => ({ label: c.name, href: c.href })),
     { label: t('newArrivals'), href: '/catalog?new=1' },
     { label: t('sale'), href: '/catalog?sale=1' },

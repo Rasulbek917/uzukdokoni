@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { pick } from './locale';
-import { formatDecimal, formatPrice } from './money';
+import { formatPrice } from './money';
+import { formatSize } from './product-kind';
 import { GEM_CODES, METAL_CODES, STONE_SHAPES } from './ring-look';
 
 /*
@@ -162,8 +163,8 @@ export const RESOURCES = {
   },
   sizes: {
     title: 'O‘lchamlar', add: 'O‘lcham qo‘shish', model: 'ringSize', orderBy: { value: 'asc' },
-    fields: [{ name: 'value', label: 'O‘lcham', type: 'number', scale: 10, required: true, min: 120, max: 300, hint: 'Ichki diametr, mm' }, active],
-    row: (i) => ({ title: formatDecimal(Number(i.value) / 10, 'uz') }),
+    fields: [{ name: 'value', label: 'O‘lcham', type: 'number', scale: 10, required: true, min: 120, max: 900, hint: 'Uzuk uchun ichki diametr (mm), bilaguzuk va zanjir uchun uzunlik (sm)' }, active],
+    row: (i) => ({ title: formatSize(Number(i.value), 'uz') }),
   },
 } satisfies Record<string, ResourceDef>;
 

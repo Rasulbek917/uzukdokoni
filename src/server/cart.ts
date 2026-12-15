@@ -3,6 +3,7 @@ import type { Coupon } from '@/generated/prisma/client';
 import { LOCALES, pick, type Locale, type Localized } from '@/lib/locale';
 import { formatDecimal } from '@/lib/money';
 import type { CartItemInput } from '@/lib/order';
+import { formatSize, kindOf, type ProductKind } from '@/lib/product-kind';
 import { quoteRing, ringConfigSchema, type RingConfig, type RingOptions, type RingQuote } from '@/lib/ring-config';
 import type { CartLine, CartQuote } from '@/lib/types';
 import { db, type Tx } from './db';
@@ -10,13 +11,14 @@ import { getRingOptions } from './ring-options';
 import { getSettings } from './settings';
 
 const SIZE: Record<Locale, string> = { uz: 'o‘lcham', ru: 'размер', en: 'size' };
+const LENGTH: Record<Locale, string> = { uz: 'uzunligi', ru: 'длина', en: 'length' };
 const CARAT: Record<Locale, string> = { uz: 'karat', ru: 'ct', en: 'ct' };
 const localize = (build: (locale: Locale) => string) =>
   Object.fromEntries(LOCALES.map((locale) => [locale, build(locale)])) as unknown as Localized;
 
-export const describeVariant = (v: { metal: { name: unknown }; purity: { value: number }; size: { value: number } | null }) =>
+export const describeVariant = (v: { metal: { name: unknown }; purity: { value: number }; size: { value: number } | null }, kind: ProductKind) =>
   localize((l) =>
-    [pick(v.metal.name, l), v.purity.value, v.size && `${SIZE[l]} ${formatDecimal(v.size.value / 10, l)}`].filter(Boolean).join(' · '),
+    [pick(v.metal.name, l), v.purity.value, v.size && `${(kind === 'ring' ? SIZE : LENGTH)[l]} ${formatSize(v.size.value, l, kind)}`].filter(Boolean).join(' · '),
   );
 
 export function describeRing(options: RingOptions, config: RingConfig) {
@@ -60,7 +62,7 @@ export async function resolveItems(items: CartItemInput[], client: Tx | typeof d
           where: { id: { in: variantIds }, active: true, product: { status: 'ACTIVE' } },
           include: {
             metal: true, purity: true, size: true, inventory: true,
-            product: { select: { id: true, name: true, slug: true, images: { orderBy: { sortOrder: 'asc' }, select: { url: true, metalId: true } } } },
+            product: { select: { id: true, name: true, slug: true, categories: { select: { category: { select: { slug: true } } } }, images: { orderBy: { sortOrder: 'asc' }, select: { url: true, metalId: true } } } },
           },
         })
       : [],
@@ -81,7 +83,7 @@ export async function resolveItems(items: CartItemInput[], client: Tx | typeof d
       const { images } = v.product;
       return [{
         key, quantity: Math.min(item.quantity, stock), requested: item.quantity, stock, price: Number(v.price),
-        oldPrice: v.oldPrice === null ? null : Number(v.oldPrice), name: v.product.name as unknown as Localized, details: describeVariant(v),
+        oldPrice: v.oldPrice === null ? null : Number(v.oldPrice), name: v.product.name as unknown as Localized, details: describeVariant(v, kindOf(v.product.categories.map((c) => c.category.slug))),
         sku: v.sku, image: (images.find((i) => i.metalId === v.metalId) ?? images[0])?.url ?? null, slug: v.product.slug,
         variantId: v.id, productId: v.product.id, design: null,
       }];

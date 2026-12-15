@@ -60,7 +60,15 @@ export const useShop = create<Shop>()(
         set(({ searches }) => ({ searches: text ? [text, ...searches.filter((row) => row !== text)].slice(0, 6) : [] })),
       clearCart: () => set({ items: [], coupon: null }),
     }),
-    { name: 'royal-shop', version: 1, storage: createJSONStorage(() => localStorage), skipHydration: true },
+    {
+      name: 'royal-shop', version: 1, storage: createJSONStorage(() => localStorage), skipHydration: true,
+      // Buzilib saqlangan ro'yxat (masalan, null) sahifani yiqitmasligi uchun tashlab yuboriladi
+      merge: (saved, current) => {
+        const next = { ...current, ...(saved as Partial<Shop>) };
+        for (const key of ['items', 'wishlist', 'recent', 'searches'] as const) if (!Array.isArray(next[key])) Object.assign(next, { [key]: [] });
+        return next;
+      },
+    },
   ),
 );
 

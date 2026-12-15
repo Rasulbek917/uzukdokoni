@@ -1,6 +1,6 @@
 # ROYAL LUXURY
 
-O‘zbekiston uchun oltin uzuklar internet-do‘koni: katalog, 360°/3D ko‘rish, uzuk konstruktori, savat, buyurtma, mijoz kabineti va boshqaruv paneli. Uch tilda: o‘zbekcha (asosiy), ruscha, inglizcha.
+O‘zbekiston uchun oltin uzuk, bilaguzuk va zanjirlar internet-do‘koni: katalog, 360°/3D ko‘rish, uzuk konstruktori, savat, buyurtma, mijoz kabineti va boshqaruv paneli. Uch tilda: o‘zbekcha (asosiy), ruscha, inglizcha.
 
 **Texnologiyalar:** Next.js 16 (App Router), React 19, TypeScript strict, Tailwind 4, Motion, Embla, Zustand, TanStack Query, React Hook Form + Zod, PostgreSQL + Prisma 7, Auth.js, Three.js / React Three Fiber.
 
@@ -13,7 +13,7 @@ npm install
 npm run env:init      # .env yaratadi, maxfiy kalitlarni o‘zi to‘ldiradi
 npm run db:local      # alohida terminalda ochiq tursin
 npm run db:migrate
-npm run db:seed       # 36 ta namuna uzuk, kategoriyalar, bannerlar, konstruktor narxlari
+npm run db:seed       # 78 ta namuna buyum (50 uzuk, 12 bilaguzuk, 16 zanjir va kulon), kategoriyalar, bannerlar, konstruktor narxlari
 npm run admin:create -- --email=siz@example.com --name="Ismingiz" --phone=901234567
 npm run dev
 ```
@@ -50,7 +50,7 @@ Ro‘yxatdan o‘tgach so‘raladi, mijoz keyinga qoldirishi yoki profilida o‘
 ## Production: Vercel + Neon
 
 1. Neon’da baza oching, ulanish manzilini oling.
-2. Kompyuteringizda `DATABASE_URL` ni Neon manziliga qo‘yib, `npm run db:migrate` ni yurgizing. `npm run db:seed` namunaviy mahsulotlarni qo‘shadi. Uzoqdagi bazada bir necha daqiqa oladi: oxirida «Tayyor: … 36 ta uzuk» chiqquncha to‘xtatmang, uzilib qolsa qayta yurgizing. `npm run admin:create` bilan o‘zingizga kirish yarating.
+2. Kompyuteringizda `DATABASE_URL` ni Neon manziliga qo‘yib, `npm run db:migrate` ni yurgizing. `npm run db:seed` namunaviy mahsulotlarni qo‘shadi. Uzoqdagi bazada bir necha daqiqa oladi: oxirida «Tayyor: jami 78 ta buyum» chiqquncha to‘xtatmang, uzilib qolsa qayta yurgizing. `npm run admin:create` bilan o‘zingizga kirish yarating.
 3. Vercel’da loyihani ulang va quyidagi o‘zgaruvchilarni kiriting. Majburiylari: `DATABASE_URL`, `AUTH_SECRET`, `PII_KEY`, `NEXT_PUBLIC_SITE_URL`, `S3_*`. Mijozlar ro‘yxatdan o‘tishi uchun `TELEGRAM_BOT_TOKEN` va (yoki) `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` ham kerak: mahalliy `.env` Vercel’ga o‘tmaydi.
 4. Deploy qiling. `npm run build` sahifalarni bazadan yig‘adi, shuning uchun baza build vaqtida ochiq va migratsiya qilingan bo‘lishi shart.
 
@@ -136,7 +136,7 @@ src/app/api/          API: katalog, savat, buyurtma, to‘lov webhook’lari, pa
 src/components/       interfeys qismlari
 src/lib/              mijoz va server uchun umumiy qoidalar (narx, tekshiruv, filtr)
 src/server/           faqat server: baza, kirish, to‘lov, SMS, fayl ombori
-src/three/            uzuk geometriyasi, materiallar, GLB yuklash
+src/three/            uzuk, bilaguzuk va zanjir geometriyasi, materiallar, GLB yuklash
 src/messages/         uz, ru, en matnlar
 tests/, e2e/          unit va brauzer testlari
 ```

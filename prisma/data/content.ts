@@ -14,7 +14,8 @@ export const purities = [
   { value: 750, pricePerGram: 1_260_000, densityMilli: 1140 },
 ];
 
-export const sizes = Array.from({ length: 21 }, (_, i) => 140 + i * 5);
+/** 140–240: uzuk diametri (va bilaguzuk uzunligi), 400–600: zanjir uzunligi. Qiymat × 10. */
+export const sizes = [...Array.from({ length: 21 }, (_, i) => 140 + i * 5), 400, 450, 500, 550, 600];
 
 /** prices: [karat × 1000, so'm] */
 export const gemstones: { code: string; name: T3; hex: string; prices: [number, number][] }[] = [
@@ -53,8 +54,9 @@ export const categories: {
   { slug: 'juftlik', name: ['Juftlik uzuklari', 'Парные кольца', 'Couple rings'], description: ['Ikki uzuk, bitta dizayn. Narx to‘plam uchun.', 'Два кольца в одном дизайне. Цена за комплект.', 'Two rings, one design. Priced as a set.'], image: photo('juftlik') },
   { slug: 'maxsus', name: ['Maxsus buyurtmalar', 'Индивидуальный заказ', 'Made to order'], image: photo('maxsus'), href: '/custom-ring' },
   { slug: 'ziraklar', name: ['Ziraklar', 'Серьги', 'Earrings'], active: false, showOnHome: false },
-  { slug: 'bilaguzuklar', name: ['Bilaguzuklar', 'Браслеты', 'Bracelets'], active: false, showOnHome: false },
+  { slug: 'bilaguzuklar', name: ['Bilaguzuklar', 'Браслеты', 'Bracelets'], description: ['Zanjir, tennis va yaxlit oltin bilaguzuklar.', 'Цепочки, теннисные и жёсткие браслеты из золота.', 'Chain, tennis and solid gold bracelets.'], image: photo('bilaguzuklar'), showInNav: true },
   { slug: 'zanjirlar', name: ['Zanjirlar', 'Цепи', 'Chains'], active: false, showOnHome: false },
+  { slug: 'zanjir-kulon', name: ['Zanjir va kulonlar', 'Цепи и подвески', 'Necklaces'], description: ['Bo‘yinga taqiladigan kulon, medalyon va zanjirlar.', 'Подвески, медальоны и цепи на шею.', 'Pendants, medallions and chains.'], image: photo('zanjir-kulon'), showInNav: true },
 ];
 
 export const collections: { slug: string; name: string; tagline: T3; text: T3 }[] = [
