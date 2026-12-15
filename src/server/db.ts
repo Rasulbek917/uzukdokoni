@@ -8,7 +8,15 @@ import { PrismaClient } from '@/generated/prisma/client';
 };
 
 const create = () =>
-  new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL ?? '' }) });
+  new PrismaClient({
+    adapter: new PrismaPg({
+      // Ilova uchun pooler, migratsiyalar uchun prisma.config.ts dagi bevosita ulanish.
+      connectionString: process.env.DATABASE_URL_POOLED?.trim() || process.env.DATABASE_URL || '',
+      max: 4,
+      idleTimeoutMillis: 10000,
+      connectionTimeoutMillis: 10000,
+    }),
+  });
 
 const shared = globalThis as unknown as { prisma?: ReturnType<typeof create> };
 
