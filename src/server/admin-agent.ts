@@ -15,7 +15,7 @@ import { normalizeText } from '@/lib/search-text';
 import { refreshSite, saveProduct } from './admin';
 import { PERIODS, sendReport, snapshot } from './admin-ai';
 import { aiProviders, callGemini, CLAUDE_MODEL, geminiUsage, jsonSchemaOf, logAi, type AiProvider } from './ai';
-import { aiStatus, assignImage, businessData, customerData, describeProduct, generateImage, imageUrl, inventoryData, marketing, persistImage, productFacts } from './ai-center';
+import { aiStatus, assignImage, generateFreeImage, businessData, customerData, describeProduct, generateImage, imageUrl, inventoryData, marketing, persistImage, productFacts } from './ai-center';
 import { audit } from './audit';
 import { refreshProduct } from './catalog';
 import { db } from './db';
@@ -99,6 +99,50 @@ const grams = (mg: number) => Math.round(mg) / 1000;
 const addLink = (ctx: Context, href: string, label: string) => {
   if (!ctx.links.some((link) => link.href === href)) ctx.links.push({ href, label });
 };
+
+/** Admin Telegram chatlariga aynan tanlangan rasm/videolar. */
+async function sendMedia({ imageIds = [], videoIds = [], productId, productImages = false, caption = '' }: { imageIds?: string[]; videoIds?: string[]; productId?: string | undefined; productImages?: boolean; caption?: string }) {
+  if (!env.telegram) throw new AgentError('Telegram bot ulanmagan (TELEGRAM_BOT_TOKEN yo‘q)');
+  const chats = await adminChatIds();
+  if (!chats.length) throw new AgentError('Admin Telegram chat ID yozilmagan (Sozlamalar → Telegram)');
+  const photos: Photo[] = [];
+  const rows = imageIds.length ? await db.aiImage.findMany({ where: { id: { in: imageIds } }, select: { id: true, data: true, style: true } }) : [];
+  for (const imageId of imageIds) {
+    const row = rows.find((r) => r.id === imageId && !['glb', 'video'].includes(r.style));
+    if (!row) continue;
+    const data = await sharp(Buffer.from(row.data)).flatten({ background: '#ffffff' }).jpeg({ quality: 88 }).toBuffer().catch(() => null);
+    if (data) photos.push({ data, caption: '' });
+  }
+  if (productId && productImages) {
+    const urls = await db.productImage.findMany({ where: { productId }, orderBy: { sortOrder: 'asc' }, select: { url: true }, take: 10 });
+    for (const { url } of urls) {
+      const data = await loadImage(url);
+      if (data) photos.push({ data, caption: '' });
+    }
+  }
+  const videos = videoIds.length ? await db.aiImage.findMany({ where: { id: { in: videoIds }, style: 'video' }, select: { id: true, data: true } }) : [];
+  if (!photos.length && !videos.length) throw new AgentError('Yuboriladigan rasm yoki video topilmadi — id larni tekshiring');
+  if (photos[0]) photos[0].caption = esc(caption);
+  let sent = 0;
+  for (const chat of chats) {
+    try {
+      if (photos.length) await sendPhotos(chat, photos);
+      for (const video of videos) {
+        const mp4 = Buffer.from(video.data).toString('latin1', 4, 8) === 'ftyp';
+        const form = new FormData();
+        form.append('chat_id', chat);
+        form.append('video', new Blob([new Uint8Array(video.data)], { type: mp4 ? 'video/mp4' : 'video/webm' }), mp4 ? 'video.mp4' : 'video.webm');
+        if (!photos.length && caption) form.append('caption', caption);
+        await upload('sendVideo', form);
+      }
+      sent++;
+    } catch (error) {
+      console.error('[agent] telegram media', error instanceof Error ? error.message : error);
+    }
+  }
+  if (!sent) throw new AgentError('Telegram qabul qilmadi');
+  return { ok: true, chats: sent, photos: photos.length, videos: videos.length };
+}
 
 // ───────────── Vositalar ─────────────
 
@@ -571,6 +615,29 @@ const TOOLS = {
       return result;
     },
   }),
+  create_image: tool({
+    label: 'Rasm chizish',
+    description: 'Istalgan mavzuda yangi rasm chizadi (mahsulotga bog‘liq bo‘lmasa ham): reklama, bayram tabrigi, Instagram/Telegram posti, aksiya foni, do‘kon interyeri va h.k. prompt — INGLIZ tilida batafsil tasvir (sahna, uslub, yorug‘lik, ranglar). Rasm ichiga yozuv qo‘ydirmang (AI harflarni buzadi) — matnni caption ga yozing. sourceImageId — chatdagi rasmni asos qilish uchun (ixtiyoriy). sendToTelegram=true bo‘lsa tayyor rasm darhol admin Telegram chatlariga caption bilan yuboriladi.',
+    schema: z.object({
+      prompt: z.string().trim().min(10).max(1500),
+      aspect: z.enum(['square', 'portrait', 'landscape']).default('square'),
+      sourceImageId: id.optional(),
+      sendToTelegram: z.boolean().default(false),
+      caption: z.string().trim().max(900).default(''),
+    }),
+    run: async ({ prompt, aspect, sourceImageId, sendToTelegram, caption }, ctx) => {
+      let reference: Buffer | null = null;
+      if (sourceImageId) {
+        const source = await db.aiImage.findUnique({ where: { id: sourceImageId }, select: { data: true, style: true } });
+        if (!source || ['glb', 'video'].includes(source.style)) throw new ApiError('notFound', 404);
+        reference = await sharp(Buffer.from(source.data)).flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer();
+      }
+      const image = await generateFreeImage(prompt, aspect, reference, ctx.user.id);
+      ctx.images.push({ id: image.id, url: image.url, caption: 'AI rasm' });
+      const telegram = sendToTelegram ? await sendMedia({ imageIds: [image.id], caption }) : null;
+      return { ok: true, imageId: image.id, telegram };
+    },
+  }),
   send_telegram_media: tool({
     label: 'Telegramga yuborish',
     description: 'Admin Telegram chatlariga aynan tanlangan rasm/videolarni yuboradi: imageIds — chatdagi rasm id lari (AI yaratgan yoki yuklangan, foydalanuvchi qaysi birini aytsa — hammasini), videoIds — chatda yasalgan videolar, productImages — mahsulotning o‘z rasmlari (productId bilan). caption — qisqa izoh (o‘zbekcha).',
@@ -581,48 +648,7 @@ const TOOLS = {
       productImages: z.boolean().default(false),
       caption: z.string().trim().max(900).default(''),
     }),
-    run: async ({ imageIds, videoIds, productId, productImages, caption }) => {
-      if (!env.telegram) throw new AgentError('Telegram bot ulanmagan (TELEGRAM_BOT_TOKEN yo‘q)');
-      const chats = await adminChatIds();
-      if (!chats.length) throw new AgentError('Admin Telegram chat ID yozilmagan (Sozlamalar → Telegram)');
-      const photos: Photo[] = [];
-      const rows = imageIds.length ? await db.aiImage.findMany({ where: { id: { in: imageIds } }, select: { id: true, data: true, style: true } }) : [];
-      for (const imageId of imageIds) {
-        const row = rows.find((r) => r.id === imageId && !['glb', 'video'].includes(r.style));
-        if (!row) continue;
-        const data = await sharp(Buffer.from(row.data)).flatten({ background: '#ffffff' }).jpeg({ quality: 88 }).toBuffer().catch(() => null);
-        if (data) photos.push({ data, caption: '' });
-      }
-      if (productId && productImages) {
-        const urls = await db.productImage.findMany({ where: { productId }, orderBy: { sortOrder: 'asc' }, select: { url: true }, take: 10 });
-        for (const { url } of urls) {
-          const data = await loadImage(url);
-          if (data) photos.push({ data, caption: '' });
-        }
-      }
-      const videos = videoIds.length ? await db.aiImage.findMany({ where: { id: { in: videoIds }, style: 'video' }, select: { id: true, data: true } }) : [];
-      if (!photos.length && !videos.length) throw new AgentError('Yuboriladigan rasm yoki video topilmadi — id larni tekshiring');
-      if (photos[0]) photos[0].caption = esc(caption);
-      let sent = 0;
-      for (const chat of chats) {
-        try {
-          if (photos.length) await sendPhotos(chat, photos);
-          for (const video of videos) {
-            const mp4 = Buffer.from(video.data).toString('latin1', 4, 8) === 'ftyp';
-            const form = new FormData();
-            form.append('chat_id', chat);
-            form.append('video', new Blob([new Uint8Array(video.data)], { type: mp4 ? 'video/mp4' : 'video/webm' }), mp4 ? 'video.mp4' : 'video.webm');
-            if (!photos.length && caption) form.append('caption', caption);
-            await upload('sendVideo', form);
-          }
-          sent++;
-        } catch (error) {
-          console.error('[agent] telegram media', error instanceof Error ? error.message : error);
-        }
-      }
-      if (!sent) throw new AgentError('Telegram qabul qilmadi');
-      return { ok: true, chats: sent, photos: photos.length, videos: videos.length };
-    },
+    run: (args) => sendMedia(args),
   }),
   send_telegram_report: tool({
     label: 'Telegram hisobot',
@@ -694,7 +720,7 @@ How you work:
   • When asked for a 360°/video of a ring and no real video exists: make_3d_model (attach) then make_video source "model". Don't refuse and don't lecture; just do it and mention in one line that it is a 3D model, not a photo.
   • Real 360° from photos: frames extracted from a video the user attached arrive as "kadr id" list — pass them all, in order, to set_360_frames (min 12). Do not put AI-generated images into set_360_frames unless the user explicitly insists — they jitter.
 - AI image generation: ${status.cloudflare ? 'Gemini if billing allows, otherwise the free Cloudflare FLUX.2 klein model (about 80 images/day; the reference is downscaled to 512 px, so fine stones/engravings may be less exact — tell the user to check the result before putting it on the product).' : `model ${status.gemini.imageModel ?? 'yo‘q'}.`}${status.imageQuota ? ' The last attempt failed with a quota error: the Google key has no image quota until billing is enabled in Google AI Studio — mention this if it fails again.' : ''} Never present a generated image as a real photo. If the user asks for several images (e.g. "12 ta rasm har taraflama"), make them: call generate_product_image once per image (up to 12 per message), each with a different angle/view in note (front, 3/4 left, side, top, back, detail of stone…). Mention once, briefly, that AI views may differ in small details and are not a true 360°.
-- Telegram: send_telegram_report sends the chart + your analysis to admin chats. To send specific pictures/videos ("shu rasmni Telegramga yubor"), use send_telegram_media with exactly the ids the user means (e.g. the AI images you just generated — all of them if several), never a random product photo${env.telegram ? '' : ' (bot is NOT configured — explain)'}.
+- Telegram: send_telegram_report sends the chart + your analysis to admin chats. To send specific pictures/videos ("shu rasmni Telegramga yubor"), use send_telegram_media with exactly the ids the user means (e.g. the AI images you just generated — all of them if several), never a random product photo. For any free-topic picture (not a product shot: greeting, promo, post, banner…) use create_image; with "…chizib Telegramga tashla" set sendToTelegram=true and write the caption in Uzbek. Several pictures → call create_image once per picture${env.telegram ? '' : ' (bot is NOT configured — explain)'}.
 - After actions, confirm briefly what changed (with order number / product name). If a tool returns an error, explain it in simple words and suggest the next step.`;
 }
 

@@ -394,11 +394,18 @@ export const imageRequestSchema = z.object({
 const quotaError = (message: string) => / 429:/.test(message) && /quota/i.test(message);
 
 /** Gemini rasm modeli: namuna rasm + ko'rsatma → rasm (Google billing yoqilgan kalit kerak). */
-async function renderGemini(reference: Buffer | null, prompt: string, portrait: boolean) {
+export type ImageAspect = 'square' | 'portrait' | 'landscape';
+const ASPECT: Record<ImageAspect, { ratio: string; width: number; height: number }> = {
+  square: { ratio: '1:1', width: 1024, height: 1024 },
+  portrait: { ratio: '4:5', width: 1024, height: 1280 },
+  landscape: { ratio: '16:9', width: 1344, height: 768 },
+};
+
+async function renderGemini(reference: Buffer | null, prompt: string, aspect: ImageAspect) {
   const model = env.gemini!.imageModel;
   const response = await callGemini(model, {
     contents: [{ role: 'user', parts: [...(reference ? [{ inlineData: { mimeType: 'image/jpeg', data: reference.toString('base64') } }] : []), { text: prompt }] }],
-    generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: portrait ? '4:5' : '1:1', imageSize: '2K' } },
+    generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: ASPECT[aspect].ratio, imageSize: '2K' } },
   }, 240_000);
   const part = response.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data && !p.thought);
   if (!part?.inlineData) throw new Error('javobda rasm yo‘q');
@@ -408,12 +415,12 @@ async function renderGemini(reference: Buffer | null, prompt: string, portrait: 
 const CF_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
 
 /** Cloudflare Workers AI (FLUX.2 klein): kuniga ~80–90 ta rasm tekin. Namuna rasm 512 pikseldan kichik bo'lishi shart. */
-async function renderCloudflare(reference: Buffer | null, prompt: string, portrait: boolean) {
+async function renderCloudflare(reference: Buffer | null, prompt: string, aspect: ImageAspect) {
   const { accountId, token } = env.cloudflare!;
   const form = new FormData();
   form.append('prompt', reference ? prompt.replace('The attached photo shows', 'Image 0 shows') : prompt);
-  form.append('width', '1024');
-  form.append('height', portrait ? '1280' : '1024');
+  form.append('width', String(ASPECT[aspect].width));
+  form.append('height', String(ASPECT[aspect].height));
   if (reference) {
     const small = await sharp(reference).resize(504, 504, { fit: 'inside' }).png().toBuffer();
     form.append('input_image_0', new Blob([new Uint8Array(small)], { type: 'image/png' }), 'reference.png');
@@ -450,26 +457,32 @@ export async function generateImage(input: z.infer<typeof imageRequestSchema>, u
   if (!reference && !facts) throw new ApiError('validation', 422);
 
   const prompt = imagePrompt(input.style, facts, input.note, Boolean(reference));
-  const portrait = input.style === 'model';
+  const result = await renderWithFallback(reference, prompt, input.style === 'model' ? 'portrait' : 'square');
+  const row = await db.aiImage.create({
+    data: {
+      productId: input.productId, sourceUrl: upload ? 'upload' : input.sourceUrl, style: input.style, note: input.note || null, model: result.model,
+      data: new Uint8Array(result.data), width: result.width, height: result.height, userId,
+    },
+    select: { id: true, width: true, height: true, createdAt: true },
+  });
+  return { ...row, url: imageUrl(row.id), style: input.style, reference: Boolean(reference), sourceUrl: input.sourceUrl, productId: input.productId, model: result.model };
+}
+
+/** Gemini (billing bo'lsa) → Cloudflare FLUX (tekin) tartibida chizadi; natija webp. */
+async function renderWithFallback(reference: Buffer | null, prompt: string, aspect: ImageAspect) {
   const renderers: ('gemini' | 'cloudflare')[] = [];
   if (env.gemini && !(env.cloudflare && (await geminiImageBlocked()))) renderers.push('gemini');
   if (env.cloudflare) renderers.push('cloudflare');
+  if (!renderers.length) throw new ApiError('aiOff', 503);
   let failure: ApiError = new ApiError('aiFailed', 502);
   for (const renderer of renderers) {
     const started = Date.now();
     const model = renderer === 'gemini' ? env.gemini!.imageModel : 'flux-2-klein-4b';
     try {
-      const result = renderer === 'gemini' ? await renderGemini(reference, prompt, portrait) : await renderCloudflare(reference, prompt, portrait);
+      const result = renderer === 'gemini' ? await renderGemini(reference, prompt, aspect) : await renderCloudflare(reference, prompt, aspect);
       const output = await sharp(result.image).resize(2048, 2048, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 92 }).toBuffer({ resolveWithObject: true });
-      const row = await db.aiImage.create({
-        data: {
-          productId: input.productId, sourceUrl: upload ? 'upload' : input.sourceUrl, style: input.style, note: input.note || null, model: result.model,
-          data: new Uint8Array(output.data), width: output.info.width, height: output.info.height, userId,
-        },
-        select: { id: true, width: true, height: true, createdAt: true },
-      });
       await logAi({ kind: 'image', provider: result.provider, model: result.model, ok: true, ms: Date.now() - started, ...result.usage });
-      return { ...row, url: imageUrl(row.id), style: input.style, reference: Boolean(reference), sourceUrl: input.sourceUrl, productId: input.productId, model: result.model };
+      return { data: output.data, width: output.info.width, height: output.info.height, model: result.model };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // Tekin Google kalitida rasm modellariga kvota berilmaydi: buni oddiy xatodan ajratib ko'rsatamiz
@@ -481,6 +494,17 @@ export async function generateImage(input: z.infer<typeof imageRequestSchema>, u
     }
   }
   throw failure;
+}
+
+/** Istalgan mavzudagi rasm (reklama, bayram tabrigi, post uchun fon…): mahsulotga bog'liq emas. */
+export async function generateFreeImage(prompt: string, aspect: ImageAspect, reference: Buffer | null, userId: string) {
+  // AI harflarni buzadi: yozuv caption'da bo'ladi, rasmda emas
+  const result = await renderWithFallback(reference, `${prompt}\n\nStrictly no text, letters, numbers, logos or watermarks anywhere in the image.`, aspect);
+  const row = await db.aiImage.create({
+    data: { style: 'free', note: prompt.slice(0, 500), model: result.model, data: new Uint8Array(result.data), width: result.width, height: result.height, userId },
+    select: { id: true },
+  });
+  return { id: row.id, url: imageUrl(row.id), model: result.model };
 }
 
 export const assignImageSchema = z.object({ imageId: z.string().min(1).max(40), productId: z.string().min(1).max(40), mode: z.enum(['main', 'gallery']) });
