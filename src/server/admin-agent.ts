@@ -638,6 +638,26 @@ const TOOLS = {
       return { ok: true, imageId: image.id, telegram };
     },
   }),
+  set_category_image: tool({
+    label: 'Katalog rasmi',
+    admin: true,
+    description: 'Katalog (kategoriya) kartochkasining rasmini almashtiradi — masalan bosh sahifadagi "Erkaklar" va "Ayollar" kartochkalari. category — slug (ayollar, erkaklar, nikoh, unashtiruv, brilliant, juftlik, bilaguzuklar…) yoki nomi; imageId — chatdagi rasm (odatda create_image bilan aspect=portrait chizilgan). Eski rasm o‘rniga darhol saytda chiqadi.',
+    schema: z.object({ category: z.string().trim().min(2).max(60), imageId: id }),
+    run: async ({ category, imageId }, ctx) => {
+      const rows = await db.category.findMany({ select: { id: true, slug: true, name: true, image: true } });
+      const key = normalizeText(category);
+      const found = rows.find((row) => row.slug === category || row.id === category) ?? rows.find((row) => normalizeText(pick(row.name, 'uz')) === key) ?? rows.find((row) => normalizeText(pick(row.name, 'uz')).includes(key) || row.slug.includes(key));
+      if (!found) throw new AgentError(`Kategoriya topilmadi. Bor kategoriyalar: ${rows.map((row) => row.slug).join(', ')}`);
+      const image = await db.aiImage.findUnique({ where: { id: imageId }, select: { style: true } });
+      if (!image || ['glb', 'video'].includes(image.style)) throw new ApiError('notFound', 404);
+      const url = await persistImage(imageId);
+      await db.category.update({ where: { id: found.id }, data: { image: url } });
+      await audit(ctx.user.id, 'ai.categoryImage', 'category', found.id, { from: found.image, to: url });
+      refreshSite();
+      addLink(ctx, '/', 'Bosh sahifani ochish');
+      return { ok: true, category: found.slug, previous: found.image, image: url };
+    },
+  }),
   send_telegram_media: tool({
     label: 'Telegramga yuborish',
     description: 'Admin Telegram chatlariga aynan tanlangan rasm/videolarni yuboradi: imageIds — chatdagi rasm id lari (AI yaratgan yoki yuklangan, foydalanuvchi qaysi birini aytsa — hammasini), videoIds — chatda yasalgan videolar, productImages — mahsulotning o‘z rasmlari (productId bilan). caption — qisqa izoh (o‘zbekcha).',
@@ -720,7 +740,7 @@ How you work:
   • When asked for a 360°/video of a ring and no real video exists: make_3d_model (attach) then make_video source "model". Don't refuse and don't lecture; just do it and mention in one line that it is a 3D model, not a photo.
   • Real 360° from photos: frames extracted from a video the user attached arrive as "kadr id" list — pass them all, in order, to set_360_frames (min 12). Do not put AI-generated images into set_360_frames unless the user explicitly insists — they jitter.
 - AI image generation: ${status.cloudflare ? 'Gemini if billing allows, otherwise the free Cloudflare FLUX.2 klein model (about 80 images/day; the reference is downscaled to 512 px, so fine stones/engravings may be less exact — tell the user to check the result before putting it on the product).' : `model ${status.gemini.imageModel ?? 'yo‘q'}.`}${status.imageQuota ? ' The last attempt failed with a quota error: the Google key has no image quota until billing is enabled in Google AI Studio — mention this if it fails again.' : ''} Never present a generated image as a real photo. If the user asks for several images (e.g. "12 ta rasm har taraflama"), make them: call generate_product_image once per image (up to 12 per message), each with a different angle/view in note (front, 3/4 left, side, top, back, detail of stone…). Mention once, briefly, that AI views may differ in small details and are not a true 360°.
-- Telegram: send_telegram_report sends the chart + your analysis to admin chats. To send specific pictures/videos ("shu rasmni Telegramga yubor"), use send_telegram_media with exactly the ids the user means (e.g. the AI images you just generated — all of them if several), never a random product photo. For any free-topic picture (not a product shot: greeting, promo, post, banner…) use create_image; with "…chizib Telegramga tashla" set sendToTelegram=true and write the caption in Uzbek. Several pictures → call create_image once per picture${env.telegram ? '' : ' (bot is NOT configured — explain)'}.
+- Telegram: send_telegram_report sends the chart + your analysis to admin chats. To send specific pictures/videos ("shu rasmni Telegramga yubor"), use send_telegram_media with exactly the ids the user means (e.g. the AI images you just generated — all of them if several), never a random product photo. For any free-topic picture (not a product shot: greeting, promo, post, banner…) use create_image; with "…chizib Telegramga tashla" set sendToTelegram=true and write the caption in Uzbek. Several pictures → call create_image once per picture. Catalog/category card pictures (e.g. home page \"Erkaklar\"/\"Ayollar\"): create_image with aspect portrait — an elegant editorial photo (hand/person wearing a gold ring, soft light, cream/ivory background, the ring clearly visible, face may be cropped) — then set_category_image${env.telegram ? '' : ' (bot is NOT configured — explain)'}.
 - After actions, confirm briefly what changed (with order number / product name). If a tool returns an error, explain it in simple words and suggest the next step.`;
 }
 
