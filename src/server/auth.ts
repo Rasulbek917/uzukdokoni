@@ -1,4 +1,5 @@
 import 'server-only';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { PrismaAdapter } from '@auth/prisma-adapter';
 import NextAuth, { CredentialsSignin, type DefaultSession } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
@@ -23,6 +24,11 @@ const otpSchema = z.object({ phone: z.string(), code: z.string().regex(/^\d{6}$/
 const telegramSchema = z.object({ secret: z.string().min(20).max(64), code: z.string().regex(/^\d{6}$/) });
 const passwordSchema = z.object({ login: z.string().trim().min(3).max(120), password: z.string().min(1).max(200) });
 let dummy: Promise<string> | null = null;
+
+const digest = (value: string) => createHash('sha256').update(value.normalize('NFKC')).digest();
+/** .env / Vercel'dagi ADMIN_EMAIL va ADMIN_PASSWORD ga mosmi (vaqt bo'yicha farqi bilinmaydi). */
+const isEnvAdmin = (email: string | undefined, password: string) =>
+  Boolean(env.admin && email === env.admin.email && timingSafeEqual(digest(password), digest(env.admin.password)));
 
 /** Urinishlar ko'p bo'lganini mijoz «parol noto'g'ri» dan ajrata olsin. */
 class TooManyAttempts extends CredentialsSignin {
@@ -72,6 +78,16 @@ export const { handlers, auth, signOut } = NextAuth({
           if (!(error instanceof ApiError)) throw error;
           console.warn('[auth] xodim kirishi: 15 daqiqada 8 tadan ko‘p urinish');
           throw new TooManyAttempts();
+        }
+        if (isEnvAdmin(where.email, parsed.data.password)) {
+          // Bazada admin bo'lmasa ham (yangi Vercel bazasi) kirish ishlaydi: hisob shu yerda yaratiladi
+          const passwordHash = await hashPassword(parsed.data.password);
+          const admin = await db.user.upsert({
+            where: { email: env.admin!.email },
+            update: { role: 'SUPER_ADMIN', active: true, passwordHash },
+            create: { email: env.admin!.email, name: 'Admin', role: 'SUPER_ADMIN', passwordHash },
+          });
+          return { id: admin.id, name: admin.name, email: admin.email };
         }
         const user = await db.user.findUnique({ where });
         // Foydalanuvchi bor-yo'qligi javob vaqtidan bilinmasin
