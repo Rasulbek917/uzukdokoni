@@ -391,9 +391,57 @@ export const imageRequestSchema = z.object({
   note: z.string().trim().max(400).default(''),
 });
 
+const quotaError = (message: string) => / 429:/.test(message) && /quota/i.test(message);
+
+/** Gemini rasm modeli: namuna rasm + ko'rsatma → rasm (Google billing yoqilgan kalit kerak). */
+async function renderGemini(reference: Buffer | null, prompt: string, portrait: boolean) {
+  const model = env.gemini!.imageModel;
+  const response = await callGemini(model, {
+    contents: [{ role: 'user', parts: [...(reference ? [{ inlineData: { mimeType: 'image/jpeg', data: reference.toString('base64') } }] : []), { text: prompt }] }],
+    generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: portrait ? '4:5' : '1:1', imageSize: '2K' } },
+  }, 240_000);
+  const part = response.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data && !p.thought);
+  if (!part?.inlineData) throw new Error('javobda rasm yo‘q');
+  return { image: Buffer.from(part.inlineData.data, 'base64'), model, provider: 'gemini', usage: geminiUsage(response) };
+}
+
+const CF_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
+
+/** Cloudflare Workers AI (FLUX.2 klein): kuniga ~80–90 ta rasm tekin. Namuna rasm 512 pikseldan kichik bo'lishi shart. */
+async function renderCloudflare(reference: Buffer | null, prompt: string, portrait: boolean) {
+  const { accountId, token } = env.cloudflare!;
+  const form = new FormData();
+  form.append('prompt', reference ? prompt.replace('The attached photo shows', 'Image 0 shows') : prompt);
+  form.append('width', '1024');
+  form.append('height', portrait ? '1280' : '1024');
+  if (reference) {
+    const small = await sharp(reference).resize(504, 504, { fit: 'inside' }).png().toBuffer();
+    form.append('input_image_0', new Blob([new Uint8Array(small)], { type: 'image/png' }), 'reference.png');
+  }
+  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${CF_MODEL}`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form, signal: AbortSignal.timeout(150_000),
+  });
+  if (response.headers.get('content-type')?.startsWith('image/')) return { image: Buffer.from(await response.arrayBuffer()), model: 'flux-2-klein-4b', provider: 'cloudflare', usage: {} };
+  const data = (await response.json().catch(() => null)) as { success?: boolean; result?: { image?: string }; errors?: { code?: number; message?: string }[] } | null;
+  if (!response.ok || !data?.result?.image) {
+    const message = data?.errors?.map((e) => `${e.code ?? ''} ${e.message ?? ''}`).join('; ') || `status ${response.status}`;
+    // Kunlik tekin limit tugasa, ertaga (00:00 UTC) yangilanadi
+    if (response.status === 429 || /neuron|limit|quota/i.test(message)) throw new ApiError('aiDailyLimit', 429);
+    if (/nsfw|safety|flagged/i.test(message)) throw new ApiError('aiRefused', 422);
+    throw new Error(`cloudflare ${response.status}: ${message.slice(0, 200)}`);
+  }
+  return { image: Buffer.from(data.result.image, 'base64'), model: 'flux-2-klein-4b', provider: 'cloudflare', usage: {} };
+}
+
+/** Gemini kvotasi yaqinda tugagan bo'lsa, har safar kutmasdan to'g'ridan-to'g'ri zaxiraga o'tiladi. */
+async function geminiImageBlocked() {
+  const last = await db.aiEvent.findFirst({ where: { kind: 'image', provider: 'gemini' }, orderBy: { createdAt: 'desc' }, select: { ok: true, error: true, createdAt: true } });
+  return Boolean(last && !last.ok && last.error?.startsWith('quota') && Date.now() - last.createdAt.getTime() < 6 * 3600_000);
+}
+
 /** Namuna rasm (mahsulot fotosi yoki yuklangan rasm) asosida yoki faktlardan studiya surati yaratadi. */
 export async function generateImage(input: z.infer<typeof imageRequestSchema>, upload: Buffer | null, userId: string) {
-  if (!env.gemini) throw new ApiError('aiOff', 503);
+  if (!env.gemini && !env.cloudflare) throw new ApiError('aiOff', 503);
   const facts = input.productId ? (await productFacts(input.productId)).facts : null;
   let reference: Buffer | null = null;
   if (upload) reference = await sharp(upload, { limitInputPixels: 60_000_000 }).rotate().flatten({ background: '#ffffff' }).resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer().catch(() => null);
@@ -401,40 +449,38 @@ export async function generateImage(input: z.infer<typeof imageRequestSchema>, u
   if ((upload || input.sourceUrl) && !reference) throw new ApiError('badFile', 422);
   if (!reference && !facts) throw new ApiError('validation', 422);
 
-  const model = env.gemini.imageModel;
-  const started = Date.now();
-  try {
-    const response = await callGemini(model, {
-      contents: [{
-        role: 'user',
-        parts: [
-          ...(reference ? [{ inlineData: { mimeType: 'image/jpeg', data: reference.toString('base64') } }] : []),
-          { text: imagePrompt(input.style, facts, input.note, Boolean(reference)) },
-        ],
-      }],
-      generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: input.style === 'model' ? '4:5' : '1:1', imageSize: '2K' } },
-    }, 240_000);
-    const part = response.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data && !p.thought);
-    if (!part?.inlineData) throw new Error('javobda rasm yo‘q');
-    const output = await sharp(Buffer.from(part.inlineData.data, 'base64')).resize(2048, 2048, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 92 }).toBuffer({ resolveWithObject: true });
-    const row = await db.aiImage.create({
-      data: {
-        productId: input.productId, sourceUrl: upload ? 'upload' : input.sourceUrl, style: input.style, note: input.note || null, model,
-        data: new Uint8Array(output.data), width: output.info.width, height: output.info.height, userId,
-      },
-      select: { id: true, width: true, height: true, createdAt: true },
-    });
-    await logAi({ kind: 'image', provider: 'gemini', model, ok: true, ms: Date.now() - started, ...geminiUsage(response) });
-    return { ...row, url: imageUrl(row.id), style: input.style, reference: Boolean(reference), sourceUrl: input.sourceUrl, productId: input.productId };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    // Tekin Google kalitida rasm modellariga kvota berilmaydi: buni oddiy xatodan ajratib ko'rsatamiz
-    const quota = / 429:/.test(message) && /quota/i.test(message);
-    await logAi({ kind: 'image', provider: 'gemini', model, ok: false, error: error instanceof ApiError ? error.code : quota ? `quota: ${message}` : message, ms: Date.now() - started });
-    if (error instanceof ApiError) throw error;
-    console.error('[ai] rasm yaratilmadi:', message.slice(0, 200));
-    throw new ApiError(quota ? 'aiQuota' : 'aiFailed', quota ? 402 : 502);
+  const prompt = imagePrompt(input.style, facts, input.note, Boolean(reference));
+  const portrait = input.style === 'model';
+  const renderers: ('gemini' | 'cloudflare')[] = [];
+  if (env.gemini && !(env.cloudflare && (await geminiImageBlocked()))) renderers.push('gemini');
+  if (env.cloudflare) renderers.push('cloudflare');
+  let failure: ApiError = new ApiError('aiFailed', 502);
+  for (const renderer of renderers) {
+    const started = Date.now();
+    const model = renderer === 'gemini' ? env.gemini!.imageModel : 'flux-2-klein-4b';
+    try {
+      const result = renderer === 'gemini' ? await renderGemini(reference, prompt, portrait) : await renderCloudflare(reference, prompt, portrait);
+      const output = await sharp(result.image).resize(2048, 2048, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 92 }).toBuffer({ resolveWithObject: true });
+      const row = await db.aiImage.create({
+        data: {
+          productId: input.productId, sourceUrl: upload ? 'upload' : input.sourceUrl, style: input.style, note: input.note || null, model: result.model,
+          data: new Uint8Array(output.data), width: output.info.width, height: output.info.height, userId,
+        },
+        select: { id: true, width: true, height: true, createdAt: true },
+      });
+      await logAi({ kind: 'image', provider: result.provider, model: result.model, ok: true, ms: Date.now() - started, ...result.usage });
+      return { ...row, url: imageUrl(row.id), style: input.style, reference: Boolean(reference), sourceUrl: input.sourceUrl, productId: input.productId, model: result.model };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      // Tekin Google kalitida rasm modellariga kvota berilmaydi: buni oddiy xatodan ajratib ko'rsatamiz
+      const quota = quotaError(message);
+      await logAi({ kind: 'image', provider: renderer, model, ok: false, error: error instanceof ApiError ? error.code : quota ? `quota: ${message}` : message, ms: Date.now() - started });
+      if (!(error instanceof ApiError)) console.error(`[ai] rasm yaratilmadi (${renderer}):`, message.slice(0, 200));
+      failure = error instanceof ApiError ? error : new ApiError(quota ? 'aiQuota' : 'aiFailed', quota ? 402 : 502);
+      if (failure.code === 'aiRefused') throw failure;
+    }
   }
+  throw failure;
 }
 
 export const assignImageSchema = z.object({ imageId: z.string().min(1).max(40), productId: z.string().min(1).max(40), mode: z.enum(['main', 'gallery']) });
@@ -538,7 +584,7 @@ export async function usageData(days = 30) {
 export async function aiStatus() {
   const [lastClaude, lastImage] = await Promise.all([
     env.anthropic ? db.aiEvent.findFirst({ where: { provider: 'claude' }, orderBy: { createdAt: 'desc' }, select: { ok: true, error: true, createdAt: true } }) : null,
-    db.aiEvent.findFirst({ where: { kind: 'image' }, orderBy: { createdAt: 'desc' }, select: { ok: true, error: true } }),
+    db.aiEvent.findFirst({ where: { kind: 'image', provider: 'gemini' }, orderBy: { createdAt: 'desc' }, select: { ok: true, error: true } }),
   ]);
   const { getSettings } = await import('./settings');
   const { ai } = await getSettings();
@@ -547,7 +593,8 @@ export async function aiStatus() {
     claude: { key: Boolean(env.anthropic), model: CLAUDE_MODEL, last: lastClaude ? { ok: lastClaude.ok, error: lastClaude.error, at: lastClaude.createdAt.toISOString() } : null },
     gemini: { key: Boolean(env.gemini), model: env.gemini?.model ?? null, imageModel: env.gemini?.imageModel ?? null },
     /** Oxirgi rasm so'rovi kvota yo'qligi sababli rad etilgan */
-    imageQuota: Boolean(lastImage && !lastImage.ok && lastImage.error?.startsWith('quota')),
+    imageQuota: !env.cloudflare && Boolean(lastImage && !lastImage.ok && lastImage.error?.startsWith('quota')),
+    cloudflare: Boolean(env.cloudflare),
     s3: Boolean(env.s3),
   };
 }

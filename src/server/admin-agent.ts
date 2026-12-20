@@ -475,7 +475,7 @@ const TOOL_NAMES = Object.keys(TOOLS) as ToolName[];
 
 const ERROR_TEXT: Record<string, string> = {
   notFound: 'topilmadi', forbidden: 'ruxsat yo‘q', aiQuota: 'Rasm modeli kvotasi yo‘q: Google AI Studio’da shu kalit loyihasi uchun billing yoqilishi kerak',
-  aiOff: 'AI ulanmagan', aiFailed: 'AI xizmati javob bermadi', aiRefused: 'AI xavfsizlik filtri rad etdi', badFile: 'rasm o‘qilmadi', badTransition: 'bu holatga o‘tib bo‘lmaydi',
+  aiOff: 'AI ulanmagan', aiDailyLimit: 'Bugungi tekin rasm limiti tugadi (Cloudflare): ertaga soat 05:00 dan keyin qayta urinib ko‘ring', aiFailed: 'AI xizmati javob bermadi', aiRefused: 'AI xavfsizlik filtri rad etdi', badFile: 'rasm o‘qilmadi', badTransition: 'bu holatga o‘tib bo‘lmaydi',
   validation: 'ma’lumot yetarli emas',
 };
 
@@ -523,7 +523,7 @@ How you work:
 - Creating a product: you need name, metal, purity, weight and price (and size for rings). Use reference_data for ids. If something required is missing, ask in one short message; do not guess values. Create as DRAFT unless the user asks to publish; publishing (ACTIVE) needs at least one image and a priced variant. Do not invent descriptions — write only from what the user said, or use write_description later.
 - Images the user attaches arrive with ids ("rasm id"). Use them for create_product.imageIds, add_product_images, or as sourceImageId for generate_product_image.
 - 3D / 360° rotation: the site shows a 360° spin from ordered frames (min 12). Frames extracted from a video the user attached arrive as "kadr id" list — pass them all, in order, to set_360_frames. One single photo cannot become a true 360°: say so honestly and ask for a short video turning around the item (or 12+ photos from around it). generate_product_image can make studio shots but not a real 360°.
-- AI image generation: model ${status.gemini.imageModel ?? 'yo‘q'}.${status.imageQuota ? ' The last attempt failed with a quota error: the Google key has no image quota until billing is enabled in Google AI Studio — mention this if it fails again.' : ''} Never present a generated image as a real photo.
+- AI image generation: ${status.cloudflare ? 'Gemini if billing allows, otherwise the free Cloudflare FLUX.2 klein model (about 80 images/day; the reference is downscaled to 512 px, so fine stones/engravings may be less exact — tell the user to check the result before putting it on the product).' : `model ${status.gemini.imageModel ?? 'yo‘q'}.`}${status.imageQuota ? ' The last attempt failed with a quota error: the Google key has no image quota until billing is enabled in Google AI Studio — mention this if it fails again.' : ''} Never present a generated image as a real photo.
 - Telegram: send_telegram_report sends the chart + your analysis to admin chats${env.telegram ? '' : ' (bot is NOT configured — explain)'}.
 - After actions, confirm briefly what changed (with order number / product name). If a tool returns an error, explain it in simple words and suggest the next step.`;
 }

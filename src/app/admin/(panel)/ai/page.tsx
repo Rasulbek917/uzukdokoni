@@ -27,7 +27,7 @@ export default async function AiPage() {
       status={{
         ready: providers.length > 0,
         model: active === 'claude' ? 'Claude Opus 5.5' : `Gemini · ${env.gemini?.agentModel ?? ''}`,
-        claude, imageQuota: status.imageQuota, telegram: chats.length > 0, admin: hasRole(user.role, 'ADMIN'),
+        claude, imageQuota: status.imageQuota, imageLabel: status.cloudflare ? 'AI rasm: Cloudflare (tekin)' : 'AI rasm yaratish', telegram: chats.length > 0, admin: hasRole(user.role, 'ADMIN'),
       }}
     />
   );
