@@ -552,7 +552,7 @@
     "telegramOff": "Telegram orqali kirish hali ulanmagan",
     "telegramFailed": "Telegram javob bermayapti. Birozdan keyin urinib ko‘ring.",
     "telegramExpired": "Kirish havolasi eskirgan. Qaytadan boshlang.",
-    "wrongPassword": "Login yoki parol noto‘g‘ri, yoki urinishlar ko‘p bo‘ldi",
+    "wrongPassword": "Login yoki parol noto‘g‘ri",
     "fullName": "Familiya va ismni pasportdagidek yozing",
     "birthDate": "Tug‘ilgan sanani tekshiring",
     "document": "2 ta harf va 7 ta raqam: AB 1234567",
@@ -564,7 +564,8 @@
     "identityLocked": "Yozuv joriy shifr kaliti bilan ochilmadi",
     "aiOff": "Sun’iy intellekt hozircha ulanmagan",
     "aiFailed": "Sun’iy intellekt javob bermadi. Birozdan keyin qayta urinib ko‘ring",
-    "aiRefused": "Bu so‘rov bo‘yicha uzuk yaratib bo‘lmadi. Boshqacha yozib ko‘ring"
+    "aiRefused": "Bu so‘rov bo‘yicha uzuk yaratib bo‘lmadi. Boshqacha yozib ko‘ring",
+    "authServer": "Serverda kirish sozlanmagan yoki baza ishlamayapti. Administratorga murojaat qiling."
   },
   "identity": {
     "title": "Pasport ma’lumotlari",

@@ -1,9 +1,10 @@
 import 'server-only';
 import { PrismaAdapter } from '@auth/prisma-adapter';
-import NextAuth, { type DefaultSession } from 'next-auth';
+import NextAuth, { CredentialsSignin, type DefaultSession } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
 import { z } from 'zod';
+import { ApiError } from '@/lib/api-error';
 import { normalizePhone } from '@/lib/phone';
 import { db } from './db';
 import { env } from './env';
@@ -22,6 +23,11 @@ const otpSchema = z.object({ phone: z.string(), code: z.string().regex(/^\d{6}$/
 const telegramSchema = z.object({ secret: z.string().min(20).max(64), code: z.string().regex(/^\d{6}$/) });
 const passwordSchema = z.object({ login: z.string().trim().min(3).max(120), password: z.string().min(1).max(200) });
 let dummy: Promise<string> | null = null;
+
+/** Urinishlar ko'p bo'lganini mijoz «parol noto'g'ri» dan ajrata olsin. */
+class TooManyAttempts extends CredentialsSignin {
+  override code = 'too_many';
+}
 
 export const { handlers, auth, signOut } = NextAuth({
   adapter: PrismaAdapter(db as never),
@@ -61,14 +67,22 @@ export const { handlers, auth, signOut } = NextAuth({
         const where = phone ? { phone } : { email: parsed.data.login.toLowerCase() };
         try {
           await rateLimit(`staff:${phone ?? where.email}`, 8, 900);
-        } catch {
-          return null;
+        } catch (error) {
+          // Baza ishlamasa bu «parol noto'g'ri» emas: xato serverda ko'rinsin
+          if (!(error instanceof ApiError)) throw error;
+          console.warn('[auth] xodim kirishi: 15 daqiqada 8 tadan ko‘p urinish');
+          throw new TooManyAttempts();
         }
         const user = await db.user.findUnique({ where });
         // Foydalanuvchi bor-yo'qligi javob vaqtidan bilinmasin
         const stored = user?.passwordHash ?? (await (dummy ??= hashPassword('yo‘q foydalanuvchi')));
         const valid = await verifyPassword(parsed.data.password, stored);
-        if (!valid || !user?.passwordHash || !user.active || user.role === 'CUSTOMER') return null;
+        if (!valid || !user?.passwordHash || !user.active || user.role === 'CUSTOMER') {
+          // Sabab faqat server jurnaliga yoziladi (Vercel → Logs), foydalanuvchiga emas
+          const reason = !user ? 'bunday email/telefonli foydalanuvchi bazada yo‘q' : !user.passwordHash ? 'parol o‘rnatilmagan' : !valid ? 'parol noto‘g‘ri' : !user.active ? 'hisob o‘chirilgan' : 'xodim emas (CUSTOMER)';
+          console.warn(`[auth] xodim kirishi rad etildi: ${reason}`);
+          return null;
+        }
         return { id: user.id, name: user.name, email: user.email };
       },
     }),

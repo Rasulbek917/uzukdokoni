@@ -128,14 +128,15 @@ function PasswordLogin({ onDone }: { onDone: () => Promise<void> }) {
   const login = useMutation({
     mutationFn: async (form: FormData) => {
       const result = await signIn('staff', { redirect: false, login: form.get('login'), password: form.get('password') });
-      if (result?.error) throw new Error(result.error);
+      // CredentialsSignin: login/parol yoki urinishlar; boshqasi (Configuration): server sozlamasi yoki baza
+      if (result?.error) throw new Error(result.error === 'CredentialsSignin' ? (result.code === 'too_many' ? 'tooMany' : 'wrongPassword') : 'authServer');
     },
     onSuccess: onDone,
   });
   return (
     <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); login.mutate(new FormData(event.currentTarget)); }}>
       <Field label={t('loginField')}>{(props) => <input {...props} name="login" required autoComplete="username" autoCapitalize="none" className="field" />}</Field>
-      <Field label={t('password')} error={login.isError ? 'wrongPassword' : undefined}>{(props) => <input {...props} name="password" type="password" required autoComplete="current-password" className="field" />}</Field>
+      <Field label={t('password')} error={login.error?.message}>{(props) => <input {...props} name="password" type="password" required autoComplete="current-password" className="field" />}</Field>
       <button disabled={login.isPending || login.isSuccess} className="btn btn-solid w-full">{t('submit')}</button>
     </form>
   );

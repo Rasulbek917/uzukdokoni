@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  CylinderGeometry, Matrix4, Mesh, MeshBasicMaterial, NeutralToneMapping, OrthographicCamera, Quaternion, Scene, Vector3, WebGLRenderer, type Group,
+  AmbientLight, CylinderGeometry, DirectionalLight, Matrix4, Mesh, MeshBasicMaterial, NeutralToneMapping, OrthographicCamera, Quaternion, Scene, Vector3, WebGLRenderer, type Group,
 } from 'three';
 import type { RingLook } from '@/lib/ring-look';
 import { createRingModel } from '@/three/ring-model';
@@ -52,6 +52,8 @@ export default function TryOn({ look, onClose }: { look: RingLook; onClose: () =
     const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
     renderer.toneMapping = NeutralToneMapping;
+    // Kamera kadrida uzuk xira ko'rinmasin: biroz yorqinroq
+    renderer.toneMappingExposure = 1.3;
     const scene = new Scene();
     const studio = createBrightStudio(renderer);
     scene.environment = studio.texture;
@@ -66,6 +68,10 @@ export default function TryOn({ look, onClose }: { look: RingLook; onClose: () =
     finger.rotation.x = Math.PI / 2;
     finger.renderOrder = -1;
     holder.add(finger);
+    // Metall yaltirashi uchun qo'shimcha yorug'lik (studiya aksidan tashqari)
+    const key = new DirectionalLight(0xffffff, 2.2);
+    key.position.set(-300, 500, 900);
+    scene.add(key, new AmbientLight(0xffffff, 0.6));
 
     const size = { width: 1, height: 1 };
     const resize = () => {
@@ -79,45 +85,66 @@ export default function TryOn({ look, onClose }: { look: RingLook; onClose: () =
     resize();
     window.addEventListener('resize', resize);
 
-    // Silliqlash: titrash kamayadi, lekin qo'l harakatiga ergashadi
+    // Silliqlash: qo'l sekin qimirlasa titramaydi, tez yursa ortda qolmaydi
     const smooth = { position: new Vector3(), rotation: new Quaternion(), scale: 0, ready: false };
     const basis = new Matrix4();
     const target = new Quaternion();
+    type Point = { x: number; y: number; z: number };
+    // Kadrda ikki qo'l bo'lsa uzuk ular orasida sakramasin: bitta qo'lga «yopishadi»
+    const lock = { hand: '' as string, at: null as Point | null, lost: 0 };
 
-    const place = (points: { x: number; y: number; z: number }[], world: { x: number; y: number; z: number }[]) => {
+    const place = (points: Point[], world: Point[]) => {
       const { videoWidth: vw, videoHeight: vh } = element;
       // Video ekranni «cover» bilan to'ldiradi: nuqtalar ekran piksellariga o'tkaziladi
       const cover = Math.max(size.width / vw, size.height / vh);
-      const screen = (p: { x: number; y: number; z: number }) =>
-        new Vector3((p.x - 0.5) * vw * cover, -(p.y - 0.5) * vh * cover, -p.z * vw * cover);
+      const screen = (p: Point) => new Vector3((p.x - 0.5) * vw * cover, -(p.y - 0.5) * vh * cover, -p.z * vw * cover);
       const knuckle = screen(points[13]!);
       const joint = screen(points[14]!);
-      const center = knuckle.clone().lerp(joint, 0.4);
+      const center = knuckle.clone().lerp(joint, 0.38);
       // Yo'nalish dunyo koordinatalaridan (metr): haqiqiy 3D burilish
-      const axis = (a: number, b: number) => new Vector3(world[b]!.x - world[a]!.x, -(world[b]!.y - world[a]!.y), -(world[b]!.z - world[a]!.z)).normalize();
-      const along = axis(13, 14);
-      // Tosh kameraga qaragan tomonda bo'ladi
-      const up = new Vector3(0, 0, 1).addScaledVector(along, -along.z).normalize();
+      const vec = (a: number, b: number) => new Vector3(world[b]!.x - world[a]!.x, -(world[b]!.y - world[a]!.y), -(world[b]!.z - world[a]!.z));
+      const along = vec(13, 14).normalize();
+      // Kaft tekisligining normali: uzuk qo'l burilganda ham barmoqqa to'g'ri o'tiradi
+      const normal = new Vector3().crossVectors(vec(0, 5), vec(0, 17)).normalize();
+      if (normal.z < 0) normal.negate(); // tosh kameraga qaragan tomonda
+      const up = normal.addScaledVector(along, -normal.dot(along)).normalize();
       const side = new Vector3().crossVectors(up, along).normalize();
       basis.makeBasis(side, up, along);
       target.setFromRotationMatrix(basis);
       // Barmoq eni: o'rta va nomsiz barmoq bo'g'imlari orasidagi masofaning ~80 %i
       const knuckles = screen(points[9]!).sub(knuckle);
-      const width = Math.hypot(knuckles.x, knuckles.y) * 0.82;
-      const scale = width / look.size;
+      const scale = (Math.hypot(knuckles.x, knuckles.y) * 0.8) / look.size;
       if (!smooth.ready) {
         smooth.position.copy(center);
         smooth.rotation.copy(target);
         smooth.scale = scale;
         smooth.ready = true;
       } else {
-        smooth.position.lerp(center, 0.55);
-        smooth.rotation.slerp(target, 0.45);
-        smooth.scale += (scale - smooth.scale) * 0.4;
+        const speed = smooth.position.distanceTo(center) / Math.max(1, Math.hypot(knuckles.x, knuckles.y));
+        const follow = Math.min(0.85, 0.22 + speed * 1.6);
+        smooth.position.lerp(center, follow);
+        smooth.rotation.slerp(target, Math.min(0.7, follow * 0.8));
+        smooth.scale += (scale - smooth.scale) * 0.18;
       }
       holder.matrix.compose(smooth.position, smooth.rotation, new Vector3(smooth.scale, smooth.scale, smooth.scale));
       holder.matrixWorldNeedsUpdate = true;
       holder.visible = true;
+    };
+
+    /** Bir nechta qo'ldan oldingi qo'lni tanlaydi: avval o'sha tomon (chap/o'ng), keyin eng yaqini. */
+    const pick = (hands: Point[][], sides: string[]) => {
+      if (hands.length === 1) return 0;
+      let best = 0;
+      let score = Infinity;
+      hands.forEach((points, index) => {
+        const p = points[13]!;
+        const distance = lock.at ? Math.hypot(p.x - lock.at.x, p.y - lock.at.y) : 0;
+        // Birinchi marta: kadrda kattaroq ko'ringan (kameraga yaqin) qo'l
+        const size = Math.hypot(points[9]!.x - points[0]!.x, points[9]!.y - points[0]!.y);
+        const value = lock.at ? distance + (lock.hand && sides[index] !== lock.hand ? 0.5 : 0) : -size;
+        if (value < score) [score, best] = [value, index];
+      });
+      return best;
     };
 
     let last = -1;
@@ -127,14 +154,21 @@ export default function TryOn({ look, onClose }: { look: RingLook; onClose: () =
       if (!landmarker || element.readyState < 2 || element.currentTime === last) return;
       last = element.currentTime;
       const result = landmarker.detectForVideo(element, performance.now());
-      const points = result.landmarks[0];
-      const world = result.worldLandmarks[0];
-      if (points && world) {
-        place(points, world);
+      const sides = result.handedness.map((side) => side[0]?.categoryName ?? '');
+      if (result.landmarks.length) {
+        const index = pick(result.landmarks, sides);
+        const points = result.landmarks[index]!;
+        lock.hand = sides[index] ?? '';
+        lock.at = points[13]!;
+        lock.lost = 0;
+        place(points, result.worldLandmarks[index]!);
         setStatus('tracking');
-      } else {
+      } else if (++lock.lost > 8) {
+        // Qisqa yo'qolishda (bir-ikki kadr) uzuk miltillamasin: faqat uzoqroq yo'qolsa yashiriladi
         holder.visible = false;
         smooth.ready = false;
+        lock.at = null;
+        lock.hand = '';
         setStatus('searching');
       }
       renderer.render(scene, camera);
@@ -142,7 +176,7 @@ export default function TryOn({ look, onClose }: { look: RingLook; onClose: () =
 
     (async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: false });
       } catch {
         if (!stopped) setStatus('denied');
         return;
@@ -156,7 +190,10 @@ export default function TryOn({ look, onClose }: { look: RingLook; onClose: () =
         landmarker = await HandLandmarker.createFromOptions(files, {
           baseOptions: { modelAssetPath: MODEL, delegate: 'GPU' },
           runningMode: 'VIDEO',
-          numHands: 1,
+          numHands: 2,
+          minHandDetectionConfidence: 0.6,
+          minHandPresenceConfidence: 0.6,
+          minTrackingConfidence: 0.6,
         });
       } catch {
         if (!stopped) setStatus('failed');

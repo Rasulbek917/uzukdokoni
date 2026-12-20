@@ -552,7 +552,7 @@
     "telegramOff": "Telegram sign-in is not connected yet",
     "telegramFailed": "Telegram is not responding. Please try later.",
     "telegramExpired": "The sign-in link has expired. Start again.",
-    "wrongPassword": "Wrong login or password, or too many attempts",
+    "wrongPassword": "Wrong login or password",
     "fullName": "Enter your surname and name as in the passport",
     "birthDate": "Check the date of birth",
     "document": "2 letters and 7 digits: AB 1234567",
@@ -564,7 +564,8 @@
     "identityLocked": "The record could not be opened with the current key",
     "aiOff": "The AI assistant is not connected yet",
     "aiFailed": "The AI did not respond. Please try again in a moment",
-    "aiRefused": "We could not create a ring from this request. Try describing it differently"
+    "aiRefused": "We could not create a ring from this request. Try describing it differently",
+    "authServer": "Sign-in is not configured on the server or the database is unavailable. Contact the administrator."
   },
   "identity": {
     "title": "Passport details",
