@@ -7,7 +7,7 @@ import { IMAGE_STYLE_KEYS, MARKETING_KEYS } from '@/lib/ai-center';
 import { productSchema, type ProductInput } from '@/lib/admin-product';
 import { STATUS, PAYMENT, PAY_STATUS, DELIVERY, PRODUCT_STATUS } from '@/lib/admin-labels';
 import { SHAPE_NAMES } from '@/lib/admin-resources';
-import { STONE_SHAPES } from '@/lib/ring-look';
+import { GEM_CODES, METAL_CODES, RING_SHAPES, STONE_SHAPES } from '@/lib/ring-look';
 import { ApiError } from '@/lib/api-error';
 import { pick, type Localized } from '@/lib/locale';
 import { NEXT_STATUS, ORDER_STATUSES, type OrderStatusId } from '@/lib/order';
@@ -20,7 +20,10 @@ import { audit } from './audit';
 import { refreshProduct } from './catalog';
 import { db } from './db';
 import { env } from './env';
+import { esc, loadImage, sendPhotos, upload, type Photo } from './order-notify';
 import { regionName } from './order-view';
+import { adminChatIds } from './telegram';
+import { productLook, ringGlb } from './ring-glb';
 import { changeStatus, lockOrder } from './orders';
 import { today } from './reports';
 
@@ -54,11 +57,30 @@ export interface AgentLink {
   href: string;
   label: string;
 }
+/** Video admin brauzerida yasaladi (server GPU/ffmpeg talab qilmaydi): 360° kadrlar, rasmlar yoki 3D modeldan. */
+export interface AgentVideo {
+  key: string;
+  mode: 'spin' | 'slides' | 'model';
+  sources: string[];
+  seconds: number;
+  productId: string | null;
+  attach: boolean;
+  title: string;
+}
+export interface AgentModel {
+  id: string;
+  url: string;
+  productId: string | null;
+  attached: boolean;
+  label: string;
+}
 export interface AgentReply {
   reply: string;
   actions: AgentAction[];
   images: AgentImage[];
   links: AgentLink[];
+  videos: AgentVideo[];
+  models: AgentModel[];
   provider: AiProvider | null;
 }
 
@@ -68,6 +90,8 @@ interface Context {
   actions: AgentAction[];
   images: AgentImage[];
   links: AgentLink[];
+  videos: AgentVideo[];
+  models: AgentModel[];
 }
 
 const money = (value: number | bigint) => `${String(value).replace(/\B(?=(\d{3})+$)/g, ' ')} so'm`;
@@ -440,6 +464,95 @@ const TOOLS = {
       return { ok: true, imageId: image.id, url: image.url, reference: image.reference };
     },
   }),
+  make_3d_model: tool({
+    label: '3D model (GLB)',
+    admin: true,
+    description: 'Mahsulot uchun haqiqiy 3D uzuk modeli (GLB) yasaydi — tekin, saytdagi konstruktor geometriyasi bilan. Parametrlar mahsulotdan olinadi (tosh shakli, karat, halqa eni, metall, tosh turi); kerak bo‘lsa ustidan yozing. shape: PLAIN (toshsiz halqa), SOLITAIRE (changakli tosh), HALO (tosh atrofida mayda toshlar), ETERNITY (aylana bo‘ylab toshlar), BEZEL (gardishli). attach=true bo‘lsa mahsulotga 3D ko‘rinish sifatida qo‘yiladi (eskisi almashadi). Faqat uzuklar uchun; naqsh/gravyurani aniq takrorlamaydi — bu haqda ayting.',
+    schema: z.object({
+      productId: id,
+      shape: z.enum(RING_SHAPES).optional(),
+      stoneShape: z.enum(STONE_SHAPES).optional(),
+      carat: z.number().min(0.1).max(5).optional(),
+      gem: z.enum(GEM_CODES).optional(),
+      metal: z.enum(METAL_CODES).optional(),
+      widthMm: z.number().min(1.4).max(8).optional(),
+      pave: z.boolean().optional().describe('Yelkalarda mayda toshlar'),
+      milgrain: z.boolean().optional(),
+      noStone: z.boolean().optional(),
+      attach: z.boolean().default(true),
+    }),
+    run: async ({ productId, attach, widthMm, ...rest }, ctx) => {
+      const product = await db.product.findUnique({ where: { id: productId }, select: { id: true, slug: true, name: true } });
+      if (!product) throw new ApiError('notFound', 404);
+      const look = await productLook(productId, { ...rest, width: widthMm });
+      const data = await ringGlb(look);
+      const row = await db.aiImage.create({
+        data: { style: 'glb', model: 'ring-model', note: JSON.stringify(look).slice(0, 500), data: new Uint8Array(data), width: 0, height: 0, productId, userId: ctx.user.id },
+        select: { id: true },
+      });
+      const url = imageUrl(row.id);
+      if (attach) {
+        await db.$transaction(async (tx) => {
+          await tx.product3DModel.updateMany({ where: { productId, active: true }, data: { active: false } });
+          await tx.product3DModel.create({ data: { productId, url, sizeBytes: data.length } });
+          await tx.aiImage.update({ where: { id: row.id }, data: { usedUrl: url } });
+          await refreshProduct(productId, tx);
+        });
+        await audit(ctx.user.id, 'ai.model3d', 'product', productId, { url, bytes: data.length });
+        refreshSite();
+        addLink(ctx, `/product/${product.slug}`, 'Saytda 3D ko‘rish');
+      }
+      ctx.models.push({ id: row.id, url, productId, attached: attach, label: pick(product.name, 'uz') || product.slug });
+      return { ok: true, modelId: row.id, attached: attach, sizeKb: Math.round(data.length / 1024), look };
+    },
+  }),
+  make_video: tool({
+    label: 'Video yasash',
+    description: 'Mahsulot videosi (MP4, ~720p) admin brauzerida yasaladi va chatda chiqadi, yuklab olish mumkin. source: model — mahsulotning 3D modeli aylanadi (eng silliq; avval make_3d_model kerak bo‘lishi mumkin), frames — mahsulotning 360° kadrlari, images — rasmlardan slayd-shou (imageIds: chatdagi rasm/AI rasm id lari, yo‘q bo‘lsa mahsulot rasmlari). attach=true bo‘lsa tayyor video mahsulotga qo‘yiladi (faqat admin).',
+    schema: z.object({
+      productId: id.optional(),
+      source: z.enum(['model', 'frames', 'images']),
+      imageIds: z.array(id).max(24).optional(),
+      seconds: z.number().int().min(4).max(20).default(8),
+      attach: z.boolean().default(false),
+    }),
+    run: async ({ productId, source, imageIds, seconds, attach }, ctx) => {
+      if (attach && !ctx.admin) throw new ApiError('forbidden', 403);
+      if (attach && !productId) throw new AgentError('Videoni qo‘yish uchun productId kerak');
+      const product = productId
+        ? await db.product.findUnique({
+            where: { id: productId },
+            select: { name: true, slug: true, frames: { orderBy: { position: 'asc' }, select: { url: true } }, images: { orderBy: { sortOrder: 'asc' }, select: { url: true }, take: 12 }, models: { where: { active: true }, orderBy: { createdAt: 'desc' }, take: 1, select: { url: true } } },
+          })
+        : null;
+      if (productId && !product) throw new ApiError('notFound', 404);
+      let sources: string[] = [];
+      if (source === 'model') sources = product?.models.map((m) => m.url) ?? [];
+      else if (source === 'frames') sources = product?.frames.map((f) => f.url) ?? [];
+      else if (imageIds?.length) {
+        const rows = await db.aiImage.findMany({ where: { id: { in: imageIds } }, select: { id: true, style: true } });
+        sources = imageIds.filter((imageId) => rows.some((row) => row.id === imageId && !['glb', 'video'].includes(row.style))).map(imageUrl);
+      } else sources = product?.images.map((i) => i.url) ?? [];
+      if (!sources.length) {
+        throw new AgentError(source === 'model' ? 'Mahsulotda 3D model yo‘q — avval make_3d_model chaqiring' : source === 'frames' ? 'Mahsulotda 360° kadrlar yo‘q' : 'Video uchun rasm topilmadi');
+      }
+      if (source === 'frames' && sources.length < 8) throw new AgentError('360° video uchun kamida 8 kadr kerak');
+      const title = product ? pick(product.name, 'uz') || product.slug : 'Video';
+      ctx.videos.push({ key: crypto.randomUUID(), mode: source === 'model' ? 'model' : source === 'frames' ? 'spin' : 'slides', sources: sources.slice(0, source === 'frames' ? 144 : 24), seconds, productId: productId ?? null, attach, title });
+      return { ok: true, note: 'Video admin brauzerida hozir yasalmoqda va chatda chiqadi (bir necha soniya). Javobda shuni ayting; video id hali yo‘q.', frames: sources.length };
+    },
+  }),
+  add_product_video: tool({
+    label: 'Video biriktirish',
+    admin: true,
+    description: 'Chatda yasalgan videoni (video id) mahsulotga qo‘yadi.',
+    schema: z.object({ productId: id, videoId: id }),
+    run: async ({ productId, videoId }, ctx) => {
+      const slug = await attachVideo(videoId, productId, ctx.user.id);
+      addLink(ctx, `/product/${slug}`, 'Saytda ko‘rish');
+      return { ok: true };
+    },
+  }),
   write_description: tool({
     label: 'Tavsif yozish',
     description: 'Mahsulot uchun o‘zbekcha qisqa va to‘liq tavsif, SEO sarlavha/tavsif — faqat bazadagi faktlardan. Saqlash uchun keyin update_product.',
@@ -456,6 +569,59 @@ const TOOLS = {
     run: async ({ tool: kind, productId, brief }) => {
       const { provider: _provider, ...result } = await marketing(kind, productId ?? null, brief);
       return result;
+    },
+  }),
+  send_telegram_media: tool({
+    label: 'Telegramga yuborish',
+    description: 'Admin Telegram chatlariga aynan tanlangan rasm/videolarni yuboradi: imageIds — chatdagi rasm id lari (AI yaratgan yoki yuklangan, foydalanuvchi qaysi birini aytsa — hammasini), videoIds — chatda yasalgan videolar, productImages — mahsulotning o‘z rasmlari (productId bilan). caption — qisqa izoh (o‘zbekcha).',
+    schema: z.object({
+      imageIds: z.array(id).max(20).default([]),
+      videoIds: z.array(id).max(5).default([]),
+      productId: id.optional(),
+      productImages: z.boolean().default(false),
+      caption: z.string().trim().max(900).default(''),
+    }),
+    run: async ({ imageIds, videoIds, productId, productImages, caption }) => {
+      if (!env.telegram) throw new AgentError('Telegram bot ulanmagan (TELEGRAM_BOT_TOKEN yo‘q)');
+      const chats = await adminChatIds();
+      if (!chats.length) throw new AgentError('Admin Telegram chat ID yozilmagan (Sozlamalar → Telegram)');
+      const photos: Photo[] = [];
+      const rows = imageIds.length ? await db.aiImage.findMany({ where: { id: { in: imageIds } }, select: { id: true, data: true, style: true } }) : [];
+      for (const imageId of imageIds) {
+        const row = rows.find((r) => r.id === imageId && !['glb', 'video'].includes(r.style));
+        if (!row) continue;
+        const data = await sharp(Buffer.from(row.data)).flatten({ background: '#ffffff' }).jpeg({ quality: 88 }).toBuffer().catch(() => null);
+        if (data) photos.push({ data, caption: '' });
+      }
+      if (productId && productImages) {
+        const urls = await db.productImage.findMany({ where: { productId }, orderBy: { sortOrder: 'asc' }, select: { url: true }, take: 10 });
+        for (const { url } of urls) {
+          const data = await loadImage(url);
+          if (data) photos.push({ data, caption: '' });
+        }
+      }
+      const videos = videoIds.length ? await db.aiImage.findMany({ where: { id: { in: videoIds }, style: 'video' }, select: { id: true, data: true } }) : [];
+      if (!photos.length && !videos.length) throw new AgentError('Yuboriladigan rasm yoki video topilmadi — id larni tekshiring');
+      if (photos[0]) photos[0].caption = esc(caption);
+      let sent = 0;
+      for (const chat of chats) {
+        try {
+          if (photos.length) await sendPhotos(chat, photos);
+          for (const video of videos) {
+            const mp4 = Buffer.from(video.data).toString('latin1', 4, 8) === 'ftyp';
+            const form = new FormData();
+            form.append('chat_id', chat);
+            form.append('video', new Blob([new Uint8Array(video.data)], { type: mp4 ? 'video/mp4' : 'video/webm' }), mp4 ? 'video.mp4' : 'video.webm');
+            if (!photos.length && caption) form.append('caption', caption);
+            await upload('sendVideo', form);
+          }
+          sent++;
+        } catch (error) {
+          console.error('[agent] telegram media', error instanceof Error ? error.message : error);
+        }
+      }
+      if (!sent) throw new AgentError('Telegram qabul qilmadi');
+      return { ok: true, chats: sent, photos: photos.length, videos: videos.length };
     },
   }),
   send_telegram_report: tool({
@@ -512,7 +678,7 @@ const resultText = (value: unknown) => {
 async function systemPrompt(user: AgentUser, admin: boolean) {
   const status = await aiStatus();
   return `You are the AI operator of a premium jewelry store's admin panel (rings, necklaces, earrings in gold). You work like a capable assistant who can actually operate the panel through tools.
-Always reply in Uzbek (Latin script), short and clear, in a calm professional tone. Use plain text: short paragraphs, "- " lists, **bold** for key numbers. Money in so'm with spaces (1 250 000 so'm).
+Always reply in Uzbek (Latin script), short and clear, in a calm professional tone. Use plain text (no backticks or code formatting): short paragraphs, "- " lists, **bold** for key numbers. Money in so'm with spaces (1 250 000 so'm).
 
 Today: ${today()} (Asia/Tashkent). Staff: ${user.name ?? user.email} (${user.role}).${admin ? '' : ' This user is a MANAGER: product/catalog changes are not allowed — say so if asked.'}
 
@@ -522,9 +688,13 @@ How you work:
 - Ask for confirmation first (describe exactly what will change and wait for "ha") before: cancelling an order, archiving a product, changing prices, or changing more than 3 records at once. Do it only after the user confirms in a later message.
 - Creating a product: you need name, metal, purity, weight and price (and size for rings). Use reference_data for ids. If something required is missing, ask in one short message; do not guess values. Create as DRAFT unless the user asks to publish; publishing (ACTIVE) needs at least one image and a priced variant. Do not invent descriptions — write only from what the user said, or use write_description later.
 - Images the user attaches arrive with ids ("rasm id"). Use them for create_product.imageIds, add_product_images, or as sourceImageId for generate_product_image.
-- 3D / 360° rotation: the site shows a 360° spin from ordered frames (min 12). Frames extracted from a video the user attached arrive as "kadr id" list — pass them all, in order, to set_360_frames. One single photo cannot become a true 360°: say so honestly and ask for a short video turning around the item (or 12+ photos from around it). generate_product_image can make studio shots but not a real 360°.
-- AI image generation: ${status.cloudflare ? 'Gemini if billing allows, otherwise the free Cloudflare FLUX.2 klein model (about 80 images/day; the reference is downscaled to 512 px, so fine stones/engravings may be less exact — tell the user to check the result before putting it on the product).' : `model ${status.gemini.imageModel ?? 'yo‘q'}.`}${status.imageQuota ? ' The last attempt failed with a quota error: the Google key has no image quota until billing is enabled in Google AI Studio — mention this if it fails again.' : ''} Never present a generated image as a real photo.
-- Telegram: send_telegram_report sends the chart + your analysis to admin chats${env.telegram ? '' : ' (bot is NOT configured — explain)'}.
+- 3D and video (all free, no paid service):
+  • make_3d_model builds a real 3D ring model (GLB) from the product's parameters (stone shape, carat, band width, metal, gem) with the site's own ring geometry and can put it on the product as its 3D view. Works for rings only; it is a clean parametric model, so engravings/ornaments and unusual designs are not copied exactly — say so briefly.
+  • make_video renders an MP4 in the admin's browser: source "model" spins the product's 3D model (smoothest, best for "360 video"), "frames" plays the product's 360° frames, "images" makes a slideshow from chosen images (e.g. AI images just generated — pass their ids). attach=true puts it on the product.
+  • When asked for a 360°/video of a ring and no real video exists: make_3d_model (attach) then make_video source "model". Don't refuse and don't lecture; just do it and mention in one line that it is a 3D model, not a photo.
+  • Real 360° from photos: frames extracted from a video the user attached arrive as "kadr id" list — pass them all, in order, to set_360_frames (min 12). Do not put AI-generated images into set_360_frames unless the user explicitly insists — they jitter.
+- AI image generation: ${status.cloudflare ? 'Gemini if billing allows, otherwise the free Cloudflare FLUX.2 klein model (about 80 images/day; the reference is downscaled to 512 px, so fine stones/engravings may be less exact — tell the user to check the result before putting it on the product).' : `model ${status.gemini.imageModel ?? 'yo‘q'}.`}${status.imageQuota ? ' The last attempt failed with a quota error: the Google key has no image quota until billing is enabled in Google AI Studio — mention this if it fails again.' : ''} Never present a generated image as a real photo. If the user asks for several images (e.g. "12 ta rasm har taraflama"), make them: call generate_product_image once per image (up to 12 per message), each with a different angle/view in note (front, 3/4 left, side, top, back, detail of stone…). Mention once, briefly, that AI views may differ in small details and are not a true 360°.
+- Telegram: send_telegram_report sends the chart + your analysis to admin chats. To send specific pictures/videos ("shu rasmni Telegramga yubor"), use send_telegram_media with exactly the ids the user means (e.g. the AI images you just generated — all of them if several), never a random product photo${env.telegram ? '' : ' (bot is NOT configured — explain)'}.
 - After actions, confirm briefly what changed (with order number / product name). If a tool returns an error, explain it in simple words and suggest the next step.`;
 }
 
@@ -558,8 +728,10 @@ const MAX_STEPS = 12;
 type GeminiPart = { text?: string; thought?: boolean; thoughtSignature?: string; functionCall?: { id?: string; name: string; args?: Record<string, unknown> }; [key: string]: unknown };
 interface GeminiContent { role: 'user' | 'model'; parts: GeminiPart[] }
 
-async function runGemini(system: string, turns: AgentTurn[], pictures: string[], ctx: Context): Promise<string> {
-  const model = env.gemini!.agentModel;
+/** Tekin tarifda har model uchun kunlik limit alohida: biri tugasa, keyingisi sinab ko'riladi. */
+const GEMINI_FALLBACKS = ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+
+async function runGemini(system: string, turns: AgentTurn[], pictures: string[], ctx: Context, model: string): Promise<string> {
   const contents: GeminiContent[] = turns.map((turn, index) => ({
     role: turn.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: turnText(turn) }, ...(index === turns.length - 1 ? pictures.map((data) => ({ inlineData: { mimeType: 'image/jpeg', data } })) : [])],
@@ -644,22 +816,62 @@ export async function runAgent(history: AgentTurn[], user: AgentUser, admin: boo
   const turns = history.slice(-16);
   while (turns[0]?.role === 'assistant') turns.shift();
   const [system, pictures] = await Promise.all([systemPrompt(user, admin), visuals(turns.at(-1)!)]);
-  const ctx: Context = { user, admin, actions: [], images: [], links: [] };
-  for (const provider of providers) {
+  const ctx: Context = { user, admin, actions: [], images: [], links: [], videos: [], models: [] };
+  const attempts = providers.flatMap((provider): { provider: AiProvider; model: string }[] =>
+    provider === 'claude' ? [{ provider, model: CLAUDE_MODEL }] : [...new Set([env.gemini!.agentModel, ...GEMINI_FALLBACKS])].map((model) => ({ provider, model })),
+  );
+  let limited = 0;
+  for (const { provider, model } of attempts) {
     try {
-      const reply = provider === 'claude' ? await runClaude(system, turns, pictures, ctx) : await runGemini(system, turns, pictures, ctx);
-      return { reply: reply || 'Bajarildi.', actions: ctx.actions, images: ctx.images, links: ctx.links, provider };
+      const reply = provider === 'claude' ? await runClaude(system, turns, pictures, ctx) : await runGemini(system, turns, pictures, ctx, model);
+      return { reply: reply || 'Bajarildi.', actions: ctx.actions, images: ctx.images, links: ctx.links, videos: ctx.videos, models: ctx.models, provider };
     } catch (error) {
-      console.error(`[agent] ${provider} ishlamadi:`, error instanceof Error ? error.message.slice(0, 200) : error);
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[agent] ${model} ishlamadi:`, message.slice(0, 200));
+      if (/ 429:.*quota|credit balance/is.test(message)) limited++;
       // Amal bajarilib bo'lgan bo'lsa, boshqa modelda takrorlanmaydi (ikki marta yaratilmasin)
-      if (ctx.actions.some((action) => action.ok)) return { reply: 'Amallar bajarildi, lekin AI yakuniy javobni yoza olmadi.', actions: ctx.actions, images: ctx.images, links: ctx.links, provider };
+      if (ctx.actions.some((action) => action.ok)) return { reply: 'Amallar bajarildi, lekin AI yakuniy javobni yoza olmadi (bugungi tekin limit tugagan bo‘lishi mumkin).', actions: ctx.actions, images: ctx.images, links: ctx.links, videos: ctx.videos, models: ctx.models, provider };
       if (error instanceof ApiError && error.code === 'aiRefused') throw error;
     }
   }
-  throw new ApiError('aiFailed', 502);
+  // Hamma model limit yoki kredit sababli rad etgan bo'lsa, buni aniq aytamiz
+  throw limited === attempts.length ? new ApiError('aiLimit', 429) : new ApiError('aiFailed', 502);
 }
 
 // ───────────── Biriktirmalar ─────────────
+
+/** Brauzerda yasalgan video bazaga saqlanadi (mp4 yoki webm, 4 MB gacha). */
+export async function saveVideo(file: Buffer, userId: string, productId: string | null) {
+  const mp4 = file.toString('latin1', 4, 8) === 'ftyp';
+  const webm = file.length > 4 && file.readUInt32BE(0) === 0x1a45dfa3;
+  if (!mp4 && !webm) throw new ApiError('badFile', 415);
+  const row = await db.aiImage.create({
+    data: { style: 'video', model: 'browser', data: new Uint8Array(file), width: 0, height: 0, userId, productId },
+    select: { id: true },
+  });
+  return { id: row.id, url: imageUrl(row.id) };
+}
+
+/** Videoni mahsulot galereyasiga (videolar ro'yxati boshiga) qo'yadi. */
+export async function attachVideo(videoId: string, productId: string, userId: string) {
+  const [video, product] = await Promise.all([
+    db.aiImage.findUnique({ where: { id: videoId }, select: { style: true } }),
+    db.product.findUnique({ where: { id: productId }, select: { slug: true } }),
+  ]);
+  if (!video || video.style !== 'video' || !product) throw new ApiError('notFound', 404);
+  const url = imageUrl(videoId);
+  await db.$transaction(async (tx) => {
+    if (!(await tx.productVideo.findFirst({ where: { productId, url } }))) {
+      await tx.productVideo.updateMany({ where: { productId }, data: { sortOrder: { increment: 1 } } });
+      await tx.productVideo.create({ data: { productId, url, sortOrder: 0 } });
+    }
+    await tx.aiImage.update({ where: { id: videoId }, data: { productId, usedUrl: url } });
+    await refreshProduct(productId, tx);
+  });
+  await audit(userId, 'ai.video', 'product', productId, { url });
+  refreshSite();
+  return product.slug;
+}
 
 /** Chatga yuklangan rasm yoki video kadri bazaga saqlanadi (fayl omborisiz ham ishlaydi). */
 export async function saveUpload(file: Buffer, kind: 'image' | 'frame', userId: string) {

@@ -1,10 +1,14 @@
 'use client';
 import { ArrowUpRight, Check, Download, Film, ImagePlus, Loader2, Plus, SendHorizontal, Sparkles, X } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ClientError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useUi } from '@/store/shop';
+import { recordVideo, videoType, type VideoJob } from './video-maker';
+
+const GlbCanvas = dynamic(() => import('@/components/viewer/glb-canvas'), { ssr: false });
 
 interface Action { name: string; label: string; ok: boolean; detail?: string }
 interface Picture { id: string; url: string; caption: string }
@@ -17,8 +21,21 @@ interface Message {
   actions?: Action[];
   pictures?: Picture[];
   links?: LinkItem[];
+  videos?: VideoItem[];
+  models?: ModelItem[];
 }
-interface Reply { reply: string; actions: Action[]; images: Picture[]; links: LinkItem[] }
+interface VideoItem extends VideoJob {
+  key: string;
+  productId: string | null;
+  attach: boolean;
+  title: string;
+  id?: string;
+  url?: string;
+  attached?: boolean;
+  error?: string;
+}
+interface ModelItem { id: string; url: string; productId: string | null; attached: boolean; label: string }
+interface Reply { reply: string; actions: Action[]; images: Picture[]; links: LinkItem[]; videos: VideoItem[]; models: ModelItem[] }
 interface Attachment { key: string; kind: 'image' | 'video'; name: string; preview: string; ids: string[]; progress: string | null }
 
 export interface AgentStatus {
@@ -47,6 +64,7 @@ const IDEAS = [
 const ERRORS: Record<string, string> = {
   aiOff: 'Sun’iy intellekt ulanmagan',
   aiFailed: 'AI javob bermadi. Birozdan keyin qayta urinib ko‘ring.',
+  aiLimit: 'Bugungi tekin AI limiti tugadi. Google limiti har kuni taxminan soat 13:00 da (Toshkent) yangilanadi. Tezroq kerak bo‘lsa, Claude’ga kredit yoki Google’da billing yoqing.',
   aiRefused: 'So‘rov xavfsizlik filtri tomonidan rad etildi',
   rateLimited: 'Juda ko‘p so‘rov. Biroz kuting.',
   fileTooLarge: 'Fayl juda katta (4 MB gacha)',
@@ -181,6 +199,9 @@ export function AgentChat({ status }: { status: AgentStatus }) {
 
   const uploading = attachments.some((a) => a.progress !== null);
 
+  const patchVideo = (key: string, patch: Partial<VideoItem>) =>
+    setMessages((list) => list.map((m) => (m.videos?.some((v) => v.key === key) ? { ...m, videos: m.videos.map((v) => (v.key === key ? { ...v, ...patch } : v)) } : m)));
+
   const addFiles = async (files: FileList | null) => {
     for (const file of Array.from(files ?? [])) {
       const key = `${file.name}-${file.size}-${Math.random()}`;
@@ -231,13 +252,14 @@ export function AgentChat({ status }: { status: AgentStatus }) {
           messages: history.slice(-30).map((m) => ({
             role: m.role,
             // Model oldingi amallarini bilishi uchun ular qisqacha matnga qo'shiladi
-            content: m.role === 'assistant' && m.actions?.length ? `${m.content}\n[Bajarilgan amallar: ${m.actions.map((a) => `${a.label} — ${a.ok ? 'bajarildi' : `xato: ${a.detail ?? ''}`}`).join('; ')}]${m.pictures?.length ? `\n[Yaratilgan rasmlar — rasm id: ${m.pictures.map((p) => p.id).join(', ')}]` : ''}` : m.content,
+            content: m.role === 'assistant' && m.actions?.length ? `${m.content}\n[Bajarilgan amallar: ${m.actions.map((a) => `${a.label} — ${a.ok ? 'bajarildi' : `xato: ${a.detail ?? ''}`}`).join('; ')}]${m.pictures?.length ? `\n[Yaratilgan rasmlar — rasm id: ${m.pictures.map((p) => p.id).join(', ')}]` : ''}${m.videos?.length ? `\n[Videolar: ${m.videos.map((v) => (v.id ? `video id ${v.id}${v.attached ? ' (mahsulotga qo‘yilgan)' : ''}` : 'yasalmadi')).join('; ')}]` : ''}${m.models?.length ? `\n[3D modellar: ${m.models.map((x) => `${x.id}${x.attached ? ' (mahsulotga qo‘yilgan)' : ''}`).join('; ')}]` : ''}` : m.content,
             ...(m.images ? { images: m.images } : {}),
             ...(m.frames ? { frames: m.frames } : {}),
           })),
         },
       });
-      setMessages((list) => [...list, { role: 'assistant', content: reply.reply, actions: reply.actions, pictures: reply.images, links: reply.links }]);
+      reply.videos.forEach((video) => fresh.add(video.key));
+      setMessages((list) => [...list, { role: 'assistant', content: reply.reply, actions: reply.actions, pictures: reply.images, links: reply.links, videos: reply.videos, models: reply.models }]);
     } catch (error) {
       setMessages((list) => [...list, { role: 'assistant', content: `⚠ ${errorText(error)}` }]);
     } finally {
@@ -327,6 +349,8 @@ export function AgentChat({ status }: { status: AgentStatus }) {
                     ))}
                   </div>
                 ) : null}
+                {message.videos?.map((video) => <VideoCard key={video.key} video={video} onChange={(patch) => patchVideo(video.key, patch)} />)}
+                {message.models?.map((model) => <ModelCard key={model.id} model={model} />)}
                 {message.links?.length ? (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {message.links.map((link) => (
@@ -403,6 +427,102 @@ export function AgentChat({ status }: { status: AgentStatus }) {
         </div>
       </form>
     </div>
+  );
+}
+
+/** Shu sahifada so'ralgan videolar: faqat ular avtomatik yoziladi (sahifa yangilansa, tugma bilan qayta yasaladi). */
+const fresh = new Set<string>();
+const running = new Set<string>();
+
+function VideoCard({ video, onChange }: { video: VideoItem; onChange: (patch: Partial<VideoItem>) => void }) {
+  const toast = useUi((s) => s.toast);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [local, setLocal] = useState<string | null>(null);
+
+  const make = async () => {
+    if (!canvas.current || running.has(video.key)) return;
+    running.add(video.key);
+    fresh.delete(video.key);
+    onChange({ error: undefined });
+    try {
+      const blob = await recordVideo(canvas.current, video, setProgress);
+      const preview = URL.createObjectURL(blob);
+      setLocal(preview);
+      if (blob.size > 4.3 * 1024 * 1024) {
+        onChange({ error: 'Video saqlash uchun juda katta — yuklab oling yoki qisqaroq so‘rang' });
+        return;
+      }
+      setProgress('Saqlanmoqda…');
+      const form = new FormData();
+      form.append('file', blob, `video.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`);
+      if (video.productId) form.append('productId', video.productId);
+      if (video.attach) form.append('attach', '1');
+      const saved = await api<{ id: string; url: string; attached: boolean }>('/api/admin/ai/video', { form });
+      onChange({ id: saved.id, url: saved.url, attached: saved.attached });
+      if (saved.attached) toast('Video mahsulotga qo‘yildi', 'ok');
+    } catch (error) {
+      const text = error instanceof Error && error.message === 'unsupported' ? 'Bu brauzer video yozolmaydi — Chrome yoki Edge’da oching' : errorText(error);
+      onChange({ error: text });
+    } finally {
+      running.delete(video.key);
+      setProgress(null);
+    }
+  };
+
+  useEffect(() => {
+    if (fresh.has(video.key) && !video.url) void make();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- faqat birinchi ko'rinishda
+  }, []);
+
+  const busy = progress !== null;
+  const url = video.url ?? local;
+  return (
+    <figure className="mt-2 max-w-sm border border-line bg-ivory/40">
+      {url && !busy ? (
+        <video src={url} controls loop playsInline className="aspect-square w-full bg-ivory" />
+      ) : (
+        <div className="relative aspect-square w-full bg-ivory">
+          <canvas ref={canvas} className="h-full w-full" />
+          {!busy && (
+            <div className="absolute inset-0 grid place-items-center p-4 text-center text-xs text-muted">
+              <div>
+                {video.error && <p className="mb-2 text-danger">{video.error}</p>}
+                <button type="button" onClick={() => void make()} className="inline-flex items-center gap-1.5 border border-line bg-white px-3 py-1.5 text-ink hover:border-gold"><Film size={13} aria-hidden />Videoni yasash</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      <figcaption className="flex items-center justify-between gap-2 px-2 py-1.5 text-[11px] text-muted">
+        <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+          {busy ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Film size={12} aria-hidden />}
+          {busy ? progress : `${video.title} · ${video.mode === 'model' ? '3D aylanish' : video.mode === 'spin' ? '360°' : 'slayd-shou'} · ${video.seconds} s${video.attached ? ' · mahsulotda' : ''}${video.id ? ` · ${video.id.slice(-6)}` : ''}`}
+        </span>
+        {url && !busy && (
+          <a href={video.url ? `${video.url}?download=1` : url} download={video.url ? undefined : 'video'} aria-label="Yuklab olish" className="hover:text-ink"><Download size={13} aria-hidden /></a>
+        )}
+      </figcaption>
+      {!url && !busy && !videoType() && <p className="px-2 pb-2 text-[11px] text-danger">Brauzer video yozishni qo‘llamaydi</p>}
+    </figure>
+  );
+}
+
+function ModelCard({ model }: { model: ModelItem }) {
+  const handle = useRef(null);
+  const [state, setState] = useState<'load' | 'ok' | 'fail'>('load');
+  return (
+    <figure className="mt-2 max-w-sm border border-line bg-ivory/40">
+      <div className="relative aspect-square w-full">
+        {state !== 'fail' && <GlbCanvas url={model.url} spin handle={handle} onProgress={() => {}} onReady={() => setState('ok')} onFail={() => setState('fail')} onGrab={() => {}} />}
+        {state === 'load' && <Loader2 size={18} className="absolute inset-0 m-auto animate-spin text-muted" aria-hidden />}
+        {state === 'fail' && <p className="grid h-full place-items-center text-xs text-danger">3D ko‘rinish ochilmadi</p>}
+      </div>
+      <figcaption className="flex items-center justify-between gap-2 px-2 py-1.5 text-[11px] text-muted">
+        <span className="truncate">3D model · {model.label}{model.attached ? ' · mahsulotda' : ''}</span>
+        <a href={`${model.url}?download=1`} aria-label="GLB faylni yuklab olish" className="inline-flex items-center gap-1 hover:text-ink"><Download size={13} aria-hidden />GLB</a>
+      </figcaption>
+    </figure>
   );
 }
 
