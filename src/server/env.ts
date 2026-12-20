@@ -15,7 +15,7 @@ export const env = {
       ? { email: get('ADMIN_EMAIL')!.toLowerCase(), password: get('ADMIN_PASSWORD')! }
       : null,
   anthropic: get('ANTHROPIC_API_KEY'),
-  gemini: get('GEMINI_API_KEY') ? { key: get('GEMINI_API_KEY')!, model: get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite' } : null,
+  gemini: get('GEMINI_API_KEY') ? { key: get('GEMINI_API_KEY')!, model: get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite', imageModel: get('GEMINI_IMAGE_MODEL') ?? 'gemini-3-pro-image', agentModel: get('GEMINI_AGENT_MODEL') ?? 'gemini-3.5-flash' } : null,
   sms: get('SMS_PROVIDER'),
   click:
     get('CLICK_SERVICE_ID') && get('CLICK_MERCHANT_ID') && get('CLICK_SECRET_KEY')

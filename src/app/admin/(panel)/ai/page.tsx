@@ -1,20 +1,34 @@
 import type { Metadata } from 'next';
-import { AdminAi } from '@/components/admin/admin-ai';
-import { Head } from '@/components/admin/bits';
+import { AgentChat } from '@/components/admin/agent-chat';
 import { staffPage } from '@/server/admin';
 import { aiProviders } from '@/server/ai';
+import { aiStatus, type AiStatus } from '@/server/ai-center';
 import { env } from '@/server/env';
+import { hasRole } from '@/server/session';
 import { adminChatIds } from '@/server/telegram';
 
-export const metadata: Metadata = { title: 'AI tahlilchi' };
+export const metadata: Metadata = { title: 'AI yordamchi' };
 
-export default async function AdminAiPage() {
-  await staffPage('MANAGER');
-  const [providers, chats] = await Promise.all([aiProviders(), adminChatIds()]);
+function claudeState(status: AiStatus) {
+  if (!status.claude.key) return { ok: false, text: 'Claude ulanmagan' };
+  const last = status.claude.last;
+  if (last && !last.ok) return { ok: false, text: /credit|balance/i.test(last.error ?? '') ? 'Claude: kredit tugagan' : 'Claude: oxirgi so‘rov xato' };
+  return { ok: true, text: 'Claude tayyor' };
+}
+
+/** Yagona AI chat: panelni oddiy so'z bilan boshqarish. */
+export default async function AiPage() {
+  const user = await staffPage('MANAGER');
+  const [providers, status, chats] = await Promise.all([aiProviders(), aiStatus(), env.telegram ? adminChatIds() : []]);
+  const claude = claudeState(status);
+  const active = providers.find((p) => p !== 'claude' || claude.ok) ?? providers[0];
   return (
-    <>
-      <Head title="AI tahlilchi" lead="Savdo, mahsulotlar va mijozlar bo‘yicha savol bering. «Bugungi tahlilni Telegramga yubor» desangiz, grafik va eng ko‘p sotilgan buyumlar rasmlari bilan botga hisobot ketadi." />
-      <AdminAi ready={providers.length > 0} providers={providers} telegram={Boolean(env.telegram) && chats.length > 0} />
-    </>
+    <AgentChat
+      status={{
+        ready: providers.length > 0,
+        model: active === 'claude' ? 'Claude Opus 5.5' : `Gemini · ${env.gemini?.agentModel ?? ''}`,
+        claude, imageQuota: status.imageQuota, telegram: chats.length > 0, admin: hasRole(user.role, 'ADMIN'),
+      }}
+    />
   );
 }

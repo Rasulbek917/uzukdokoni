@@ -28,7 +28,7 @@ export function Categories({ items }: { items: HomeData['categories'] }) {
           return (
             <Reveal as="li" key={item.slug} index={index} className={cn(wide ? 'max-md:w-full' : 'max-md:w-[calc(50%-0.375rem)]', WIDTHS[size])}>
               <Link href={item.href} className="group block">
-                <div className={cn('relative overflow-hidden bg-ivory', wide ? 'aspect-[5/4]' : 'aspect-[4/5]', size === 2 ? 'md:aspect-[5/4]' : size === 3 ? 'md:aspect-square' : 'md:aspect-[4/5]')}>
+                <div className={cn('relative overflow-hidden bg-ivory', wide ? 'aspect-[16/10]' : 'aspect-square', size === 2 ? 'md:aspect-[16/10]' : size === 3 ? 'md:aspect-square' : 'md:aspect-[4/5]')}>
                   {item.image && (
                     <Image
                       src={item.image} alt="" fill sizes={`(min-width: 768px) ${Math.round(100 / size)}vw, ${wide ? 100 : 50}vw`}
@@ -36,7 +36,7 @@ export function Categories({ items }: { items: HomeData['categories'] }) {
                     />
                   )}
                 </div>
-                <h3 className={cn('mt-3.5 w-fit text-[1.25rem] md:mt-4', size === 2 ? 'md:text-[2rem]' : 'md:text-[1.375rem]')}><span className="link-line">{item.name}</span></h3>
+                <h3 className={cn('mt-3.5 w-fit text-[1.25rem] md:mt-4', size === 2 ? 'md:text-[1.625rem]' : 'md:text-[1.375rem]')}><span className="link-line">{item.name}</span></h3>
               </Link>
             </Reveal>
           );

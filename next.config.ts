@@ -35,7 +35,7 @@ const config: NextConfig = {
     qualities: [75, 88],
     minimumCacheTTL: 60 * 60 * 24 * 30,
     remotePatterns: media ? [{ protocol: 'https', hostname: media.hostname }] : [],
-    localPatterns: [{ pathname: '/media/**' }, { pathname: '/api/uploads/**' }],
+    localPatterns: [{ pathname: '/media/**' }, { pathname: '/api/uploads/**' }, { pathname: '/api/ai-images/**' }],
   },
   headers: async () => [
     {

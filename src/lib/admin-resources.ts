@@ -43,7 +43,7 @@ export interface ResourceDef {
 const active: FieldDef = { name: 'active', label: 'Saytda ko‘rinadi', type: 'bool', initial: true };
 const slug: FieldDef = { name: 'slug', label: 'Havola nomi', type: 'slug', required: true, hint: 'Lotin harflari, raqam va chiziqcha: nikoh-uzuklari' };
 const uz = (value: unknown) => pick(value, 'uz');
-const SHAPE_NAMES: Record<(typeof STONE_SHAPES)[number], string> = { ROUND: 'Dumaloq', OVAL: 'Oval', PRINCESS: 'Princess', EMERALD: 'Emerald', HEART: 'Yurak', PEAR: 'Nok', CUSHION: 'Cushion' };
+export const SHAPE_NAMES: Record<(typeof STONE_SHAPES)[number], string> = { ROUND: 'Dumaloq', OVAL: 'Oval', PRINCESS: 'Princess', EMERALD: 'Emerald', HEART: 'Yurak', PEAR: 'Nok', CUSHION: 'Cushion' };
 export const SHAPE_OPTIONS: Option[] = STONE_SHAPES.map((value) => ({ value, label: SHAPE_NAMES[value] }));
 const GEM_NAMES: Record<(typeof GEM_CODES)[number], string> = { DIAMOND: 'Brilliant', EMERALD: 'Zumrad', SAPPHIRE: 'Safir', RUBY: 'Yoqut', ZIRCONIA: 'Sirkoniy' };
 

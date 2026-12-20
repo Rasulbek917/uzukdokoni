@@ -71,7 +71,7 @@ export async function askAssistant(turns: AiTurn[], locale: Locale) {
   // Suhbat har doim mijoz xabaridan boshlanishi kerak (ikkala xizmat ham shuni talab qiladi)
   const recent = turns.slice(-ASSISTANT_TURNS);
   while (recent[0]?.role === 'assistant') recent.shift();
-  const { data } = await askAi(system, recent, schema, jsonSchemaOf(schema), { effort: 'low' });
+  const { data } = await askAi(system, recent, schema, jsonSchemaOf(schema), { effort: 'low', kind: 'assistant' });
   const designs = data.designs.slice(0, 2).map((item) => {
     const config = draftToConfig(options, item);
     const model = options.models.find((m) => m.slug === config.model)!;

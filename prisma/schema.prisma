@@ -825,3 +825,44 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([createdAt])
 }
+
+// ───────────── AI markazi ─────────────
+
+/// Har bir sun'iy intellekt chaqiruvi: sarf, xato va model monitoringi uchun
+model AiEvent {
+  id           String   @id @default(cuid())
+  /// analyst, description, marketing, insights, assistant, ring, image
+  kind         String
+  provider     String
+  model        String
+  ok           Boolean
+  error        String?
+  inputTokens  Int?
+  outputTokens Int?
+  ms           Int
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([kind, createdAt])
+}
+
+/// AI rasm studiyasida yaratilgan rasm (fayl ombori bo'lmasa ham saqlanadi)
+model AiImage {
+  id        String   @id @default(cuid())
+  productId String?
+  /// Namuna sifatida berilgan asl rasm (bo'lmasa — matndan yaratilgan, namunaviy tasvir)
+  sourceUrl String?
+  style     String
+  note      String?
+  model     String
+  data      Bytes
+  width     Int
+  height    Int
+  /// Mahsulotga qo'yilgan rasm manzili
+  usedUrl   String?
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([productId, createdAt])
+}

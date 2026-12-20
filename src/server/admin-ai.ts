@@ -168,7 +168,7 @@ export async function askAnalyst(turns: AiTurn[]) {
   const [data, state] = await Promise.all([Promise.all(PERIODS.map(snapshot)), shopState()]);
   const recent = turns.slice(-12);
   while (recent[0]?.role === 'assistant') recent.shift();
-  const { data: answer } = await askAi(SYSTEM(data, state), recent, answerSchema, jsonSchemaOf(answerSchema), { effort: 'medium' });
+  const { data: answer } = await askAi(SYSTEM(data, state), recent, answerSchema, jsonSchemaOf(answerSchema), { effort: 'medium', kind: 'analyst' });
   let sent: number | null = null;
   if (answer.telegram) sent = await sendReport(answer.telegram, answer.reply);
   return { reply: answer.reply, telegram: answer.telegram, sent };
@@ -179,7 +179,7 @@ export async function reportFromBot(key: PeriodKey = 'today') {
   let analysis = 'Sun’iy intellekt ulanmagan: faqat raqamlar.';
   if ((await aiProviders()).length) {
     const [data, state] = await Promise.all([Promise.all(PERIODS.map(snapshot)), shopState()]);
-    const { data: answer } = await askAi(SYSTEM(data, state), [{ role: 'user', content: `${LABEL[key]} bo‘yicha qisqa tahlil yoz va Telegramga yubor.` }], answerSchema, jsonSchemaOf(answerSchema), { effort: 'medium' }).catch(() => ({ data: { reply: analysis } }));
+    const { data: answer } = await askAi(SYSTEM(data, state), [{ role: 'user', content: `${LABEL[key]} bo‘yicha qisqa tahlil yoz va Telegramga yubor.` }], answerSchema, jsonSchemaOf(answerSchema), { effort: 'medium', kind: 'analyst' }).catch(() => ({ data: { reply: analysis } }));
     analysis = answer.reply;
   }
   return sendReport(key, analysis);
