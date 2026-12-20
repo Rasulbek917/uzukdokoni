@@ -44,7 +44,7 @@ async function askClaude(system: string, turns: AiTurn[], schema: Record<string,
 
 async function askGemini(system: string, turns: AiTurn[], schema: Record<string, unknown>): Promise<string> {
   const { key, model } = env.gemini!;
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+  const request = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
@@ -54,6 +54,13 @@ async function askGemini(system: string, turns: AiTurn[], schema: Record<string,
     }),
     signal: AbortSignal.timeout(TIMEOUT),
   });
+  // Gemini band bo'lsa (429/500/503) qisqa kutib, yana ikki marta urinadi
+  let response = await request();
+  for (const wait of [1500, 4000]) {
+    if (![429, 500, 503].includes(response.status)) break;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    response = await request();
+  }
   if (!response.ok) throw new Error(`gemini ${response.status}: ${(await response.text()).slice(0, 300)}`);
   const data = (await response.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[] };
   const candidate = data.candidates?.[0];

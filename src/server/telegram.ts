@@ -223,7 +223,14 @@ export async function connectTelegram() {
   shared.telegramStarted = true;
   const allowed_updates = ['message'];
   if (env.siteUrl.startsWith('https://')) {
-    await telegramCall('setWebhook', { url: `${env.siteUrl}/api/telegram/webhook`, secret_token: webhookSecret(), allowed_updates }).catch(() => console.error('[telegram] webhook ulanmadi: tokenni va NEXT_PUBLIC_SITE_URL ni tekshiring'));
+    // Vercel har yangi nusxada shu yerdan o'tadi: webhook allaqachon to'g'ri bo'lsa, Telegram'ni qayta bezovta qilmaymiz
+    // (tez-tez setWebhook chaqirilsa, Telegram «Too Many Requests» bilan rad etadi)
+    const url = `${env.siteUrl}/api/telegram/webhook`;
+    const current = await telegramCall<{ url?: string }>('getWebhookInfo').catch(() => null);
+    if (current?.url === url) return;
+    await telegramCall('setWebhook', { url, secret_token: webhookSecret(), allowed_updates }).catch((error: unknown) =>
+      console.error('[telegram] webhook ulanmadi:', error instanceof ApiError ? error.code : 'xato', '— tokenni va NEXT_PUBLIC_SITE_URL ni tekshiring'),
+    );
     // Chat pastidagi «Menu» tugmasi mini app'ni (uzuk yaratish) ochadi
     await telegramCall('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Uzuk yaratish', web_app: { url: `${env.siteUrl}/custom-ring` } } }).catch(() => console.error('[telegram] mini app tugmasi o‘rnatilmadi'));
     return;

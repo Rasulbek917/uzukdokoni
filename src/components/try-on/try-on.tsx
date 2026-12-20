@@ -242,17 +242,17 @@ export default function TryOn({ look, onClose }: { look: RingLook; onClose: () =
 
   const mirror = facing === 'user' ? '-scale-x-100' : '';
   return createPortal(
-    <div role="dialog" aria-modal aria-label={t('title')} className="fixed inset-0 z-[60] bg-coal text-white">
+    <div role="dialog" aria-modal aria-label={t('title')} className="fixed inset-0 z-[60] bg-night text-white">
       <video ref={video} playsInline muted className={`absolute inset-0 h-full w-full object-cover ${mirror}`} />
       <canvas ref={layer} className={`absolute inset-0 h-full w-full ${mirror}`} />
-      <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 bg-gradient-to-b from-coal/70 to-transparent p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 bg-gradient-to-b from-night/70 to-transparent p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <p className="text-sm font-semibold">{t('title')}</p>
         <button type="button" onClick={onClose} aria-label={t('close')} className="grid h-11 w-11 place-items-center rounded-full bg-white/15 backdrop-blur"><X size={22} aria-hidden /></button>
       </div>
       <p role="status" className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-sm text-white/90 [text-shadow:0_1px_6px_rgb(0_0_0/0.6)]">
         {status === 'tracking' ? '' : t(status)}
       </p>
-      <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-4 bg-gradient-to-t from-coal/70 to-transparent p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-4 bg-gradient-to-t from-night/70 to-transparent p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <button type="button" onClick={() => setFacing(facing === 'user' ? 'environment' : 'user')} aria-label={t('switch')} className="grid h-12 w-12 place-items-center rounded-full bg-white/15 backdrop-blur"><RefreshCw size={20} aria-hidden /></button>
         <button type="button" onClick={capture} disabled={status !== 'tracking'} aria-label={t('capture')} className="grid h-16 w-16 place-items-center rounded-full border-4 border-white/70 bg-white text-ink disabled:opacity-50"><Camera size={24} aria-hidden /></button>
         <span className="h-12 w-12" aria-hidden />

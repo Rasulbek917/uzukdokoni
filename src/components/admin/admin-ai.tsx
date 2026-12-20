@@ -1,5 +1,4 @@
 'use client';
-import { useMutation } from '@tanstack/react-query';
 import { Send, SendHorizontal, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
@@ -20,35 +19,40 @@ const IDEAS = [
 ];
 
 /** Admin paneldagi AI tahlilchi chati. */
-export function AdminAi({ ready, provider, telegram }: { ready: boolean; provider: string | null; telegram: boolean }) {
+export function AdminAi({ ready, providers, telegram }: { ready: boolean; providers: string[]; telegram: boolean }) {
   const toast = useUi((s) => s.toast);
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState('');
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), [messages]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages]);
 
-  const ask = useMutation({
-    mutationFn: (history: Message[]) =>
-      api<{ reply: string; telegram: string | null; sent: number | null }>('/api/admin/ai', {
+  // Admin panelda react-query ulanmagan: oddiy holat bilan ishlaydi
+  const [pending, setPending] = useState(false);
+  const ask = async (history: Message[]) => {
+    setPending(true);
+    try {
+      const answer = await api<{ reply: string; telegram: string | null; sent: number | null }>('/api/admin/ai', {
         method: 'POST',
         json: { messages: history.map(({ role, content }) => ({ role, content })) },
-      }),
-    onSuccess: (answer) => {
+      });
       setMessages((current) => [...current, { role: 'assistant', content: answer.reply, sent: answer.telegram ? answer.sent : undefined }]);
       if (answer.telegram) toast(answer.sent ? `Hisobot ${answer.sent} ta admin chatiga yuborildi` : 'Admin chat ID kiritilmagan: hisobot yuborilmadi', answer.sent ? 'ok' : 'error');
-    },
-    onError: (error) => {
+    } catch (error) {
       toast(error instanceof Error && error.message === 'aiRefused' ? 'So‘rov rad etildi' : 'Sun’iy intellekt javob bermadi. Birozdan keyin urinib ko‘ring.', 'error');
       setMessages((current) => current.slice(0, -1));
-    },
-  });
+    } finally {
+      setPending(false);
+    }
+  };
   const send = (value: string) => {
     const content = value.trim();
-    if (!content || ask.isPending) return;
+    if (!content || pending) return;
     const history = [...messages, { role: 'user' as const, content }];
     setMessages(history);
     setText('');
-    ask.mutate(history);
+    void ask(history);
   };
 
   if (!ready)
@@ -63,7 +67,7 @@ export function AdminAi({ ready, provider, telegram }: { ready: boolean; provide
     <div className="flex h-[calc(100dvh-15rem)] min-h-[480px] flex-col border border-line bg-white">
       <div className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-xs text-muted">
         <Sparkles size={14} aria-hidden className="text-gold-dark" />
-        <span>{provider === 'claude' ? 'Claude' : 'Gemini'} · bugun, kecha, 7 va 30 kunlik ko‘rsatkichlarni ko‘radi</span>
+        <span>{providers.map((p) => (p === 'claude' ? 'Claude' : 'Gemini')).join(', ishlamasa ')} · bugun, kecha, 7 va 30 kunlik ko‘rsatkichlarni ko‘radi</span>
         <span className={cn('ml-auto inline-flex items-center gap-1', telegram ? 'text-success' : 'text-danger')}>
           <Send size={13} aria-hidden />{telegram ? 'Telegram ulangan' : 'Telegram admin chati yo‘q'}
         </span>
@@ -86,7 +90,7 @@ export function AdminAi({ ready, provider, telegram }: { ready: boolean; provide
             )}
           </div>
         ))}
-        {ask.isPending && <p role="status" className="inline-block bg-cream px-4 py-3 text-sm text-muted">Tahlil qilinmoqda…</p>}
+        {pending && <p role="status" className="inline-block bg-cream px-4 py-3 text-sm text-muted">Tahlil qilinmoqda…</p>}
         <div ref={end} />
       </div>
       <form
@@ -111,7 +115,7 @@ export function AdminAi({ ready, provider, telegram }: { ready: boolean; provide
           placeholder="Masalan: bugun analiz qil va Telegram botga statistika qilib yubor"
           className="field min-h-12 flex-1 resize-none"
         />
-        <button type="submit" disabled={!text.trim() || ask.isPending} aria-label="Yuborish" className="grid h-12 w-12 place-items-center bg-ink text-white disabled:opacity-40">
+        <button type="submit" disabled={!text.trim() || pending} aria-label="Yuborish" className="grid h-12 w-12 place-items-center bg-ink text-white disabled:opacity-40">
           <SendHorizontal size={18} aria-hidden />
         </button>
       </form>

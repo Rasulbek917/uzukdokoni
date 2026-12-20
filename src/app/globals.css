@@ -12,11 +12,13 @@
   --color-muted: #6b6b6b;
   --color-line: #eae6df;
   --color-line-strong: #d3cbbd;
-  /* Boshqaruv panelining qora ramkasi */
-  --color-coal: #171512;
-  --color-coal-soft: #262219;
-  --color-coal-line: #38322a;
-  --color-sand: #a89e8d;
+  /* Boshqaruv paneli: chuqur zumrad va champagne oltin (qora o'rniga premium palitra) */
+  --color-coal: #0e3b2e;
+  --color-coal-soft: #145240;
+  --color-coal-line: #2a6552;
+  --color-sand: #cfc5a8;
+  /* Kamerada kiyib ko'rish fonida neytral qorong'i */
+  --color-night: #141311;
   --color-danger: #a3322b;
   --color-success: #3d6b4a;
   --color-transparent: transparent;
@@ -300,3 +302,10 @@
 @media (min-width: 768px) {
   .admin .field { min-height: 2.75rem; font-size: 0.875rem; }
 }
+
+/* Boshqaruv paneli: asosiy tugmalar va to'q yuzalar qora emas, zumrad; ustiga champagne oltin chiziq */
+.admin .btn-solid { background: var(--color-coal); border-color: var(--color-coal); }
+.admin .btn-solid::before { background: var(--color-coal-soft); }
+@media (hover: hover) { .admin .btn-solid:hover { border-color: var(--color-champagne); } }
+.admin .bg-ink { background-color: var(--color-coal); }
+.admin .field:focus-visible { border-color: var(--color-coal); outline-color: var(--color-champagne); }

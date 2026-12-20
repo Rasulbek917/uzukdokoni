@@ -54,7 +54,7 @@ Ro‘yxatdan o‘tgach so‘raladi, mijoz keyinga qoldirishi yoki profilida o‘
 ## Production: Vercel + Neon
 
 1. Neon’da baza oching, ulanish manzilini oling.
-2. Kompyuteringizda `DATABASE_URL` ni Neon manziliga qo‘yib, `npm run db:migrate` ni yurgizing. `npm run db:seed` namunaviy mahsulotlarni qo‘shadi. Uzoqdagi bazada bir necha daqiqa oladi: oxirida «Tayyor: jami 78 ta buyum» chiqquncha to‘xtatmang, uzilib qolsa qayta yurgizing. `npm run admin:create` bilan o‘zingizga kirish yarating.
+2. Vercel build’i jadvallarni o‘zi yaratadi (`prisma migrate deploy`) va baza butunlay bo‘sh bo‘lsa namunaviy mahsulotlarni bir marta yozadi. Qo‘lda qilmoqchi bo‘lsangiz: kompyuteringizda `DATABASE_URL` ni Neon manziliga qo‘yib, `npm run db:migrate` ni yurgizing. `npm run db:seed` namunaviy mahsulotlarni qo‘shadi. Uzoqdagi bazada bir necha daqiqa oladi: oxirida «Tayyor: jami 78 ta buyum» chiqquncha to‘xtatmang, uzilib qolsa qayta yurgizing. `npm run admin:create` bilan o‘zingizga kirish yarating.
 3. Vercel’da loyihani ulang va quyidagi o‘zgaruvchilarni kiriting. Majburiylari: `DATABASE_URL`, `AUTH_SECRET`, `PII_KEY`, `NEXT_PUBLIC_SITE_URL`, `S3_*`. Mijozlar ro‘yxatdan o‘tishi uchun `TELEGRAM_BOT_TOKEN` va (yoki) `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` ham kerak: mahalliy `.env` Vercel’ga o‘tmaydi.
 4. Deploy qiling. `npm run build` sahifalarni bazadan yig‘adi, shuning uchun baza build vaqtida ochiq va migratsiya qilingan bo‘lishi shart.
 

@@ -4,6 +4,8 @@
  *
  * `--additions`: faqat keyin qo'shilgan buyumlar (yangi uzuk, bilaguzuk, zanjir) yoziladi. Ishlab turgan do'konda
  * shu kerak: admin o'chirib tashlagan eski namunalar qaytib kelmaydi.
+ *
+ * `--if-empty`: faqat butunlay yangi (bo'sh) bazaga yoziladi. Har build'da yuradi, ishlab turgan do'konga tegmaydi.
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, statSync } from 'node:fs';
@@ -48,6 +50,10 @@ function random(seed: string) {
 const onlyAdditions = process.argv.includes('--additions');
 
 async function main() {
+  if (process.argv.includes('--if-empty') && (await db.category.count())) {
+    console.log('Bazada ma’lumot bor: namunalar yozilmadi.');
+    return;
+  }
   if (!onlyAdditions) await base();
   for (const value of sizes) await db.ringSize.upsert({ where: { value }, update: {}, create: { value } });
   for (const [index, c] of categories.entries()) {

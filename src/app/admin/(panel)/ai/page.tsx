@@ -14,7 +14,7 @@ export default async function AdminAiPage() {
   return (
     <>
       <Head title="AI tahlilchi" lead="Savdo, mahsulotlar va mijozlar bo‘yicha savol bering. «Bugungi tahlilni Telegramga yubor» desangiz, grafik va eng ko‘p sotilgan buyumlar rasmlari bilan botga hisobot ketadi." />
-      <AdminAi ready={providers.length > 0} provider={providers[0] ?? null} telegram={Boolean(env.telegram) && chats.length > 0} />
+      <AdminAi ready={providers.length > 0} providers={providers} telegram={Boolean(env.telegram) && chats.length > 0} />
     </>
   );
 }
