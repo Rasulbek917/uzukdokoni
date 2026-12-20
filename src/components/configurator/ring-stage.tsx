@@ -18,9 +18,12 @@ interface Props {
   onView: (view: RingView) => void;
   handle: RefObject<RingCanvasHandle | null>;
   className?: string;
+  placing?: boolean;
+  onPlace?: (angle: number, offset: number) => void;
+  onPick?: (index: number) => void;
 }
 
-export function RingStage({ look, glb, poster, view, onView, handle, className }: Props) {
+export function RingStage({ look, glb, poster, view, onView, handle, className, placing, onPlace, onPick }: Props) {
   const t = useTranslations('custom');
   const v = useTranslations('viewer');
   const frame = useRef<HTMLDivElement>(null);
@@ -44,9 +47,9 @@ export function RingStage({ look, glb, poster, view, onView, handle, className }
         </div>
       )}
       {(state === 'loading' || state === 'ready') && (
-        <div tabIndex={0} role="application" aria-label={v('label')} onKeyDown={(event) => stageKeys(event, handle.current, onGrab)} className={cn('absolute inset-x-0 top-11 bottom-14 transition-opacity duration-500 focus-visible:-outline-offset-4 lg:top-0', state !== 'ready' && 'opacity-0')}>
+        <div tabIndex={0} role="application" aria-label={v('label')} onKeyDown={(event) => stageKeys(event, handle.current, onGrab)} className={cn('absolute inset-x-0 top-11 bottom-14 transition-opacity', placing && 'cursor-crosshair', ' duration-500 focus-visible:-outline-offset-4 lg:top-0', state !== 'ready' && 'opacity-0')}>
           <Guard onFail={onFail}>
-            <Suspense><RingCanvas look={look} glb={glb} view={view} spin={spin && state === 'ready'} handle={handle} onReady={onReady} onFail={onFail} onGrab={onGrab} /></Suspense>
+            <Suspense><RingCanvas look={look} glb={glb} view={view} spin={spin && state === 'ready'} handle={handle} onReady={onReady} onFail={onFail} onGrab={onGrab} placing={placing} onPlace={onPlace} onPick={onPick} /></Suspense>
           </Guard>
         </div>
       )}
@@ -57,6 +60,9 @@ export function RingStage({ look, glb, poster, view, onView, handle, className }
           </button>
         ))}
       </div>
+      {placing && state === 'ready' && (
+        <p role="status" className="pointer-events-none absolute inset-x-4 bottom-16 text-center text-[0.8125rem] font-semibold text-gold-dark md:bottom-20">{t('placeHint')}</p>
+      )}
       {state === 'ready' && (
         <div className="pointer-events-none absolute inset-x-0 bottom-2 flex items-center justify-center gap-4 md:bottom-4">
           <StageToolbar stage={handle} frame={frame} spin={spin} onSpin={setSpin} className="pointer-events-auto" />

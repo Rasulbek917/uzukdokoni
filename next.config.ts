@@ -7,14 +7,16 @@ const dev = process.env.NODE_ENV !== 'production';
 
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ''}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://telegram.org https://cdn.jsdelivr.net${dev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob:${cdn} https://*.googleusercontent.com`,
   `media-src 'self' blob:${cdn}`,
   "font-src 'self' data:",
-  `connect-src 'self' data: blob:${cdn}${dev ? ' ws:' : ''}`,
+  // Kiyib ko'rish: MediaPipe fayllari (wasm va qo'l modeli)
+  `connect-src 'self' data: blob:${cdn} https://cdn.jsdelivr.net https://storage.googleapis.com${dev ? ' ws:' : ''}`,
   "worker-src 'self' blob:",
-  "frame-ancestors 'none'",
+    // Sayt faqat Telegram mini app oynasida ichma-ich ochilishi mumkin
+  "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
   "base-uri 'self'",
   "form-action 'self' https://my.click.uz https://checkout.paycom.uz https://test.paycom.uz https://accounts.google.com",
   "object-src 'none'",
@@ -41,9 +43,8 @@ const config: NextConfig = {
       headers: [
         { key: 'Content-Security-Policy', value: csp },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
-        { key: 'X-Frame-Options', value: 'DENY' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+        { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
         ...(dev ? [] : [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]),
       ],
     },

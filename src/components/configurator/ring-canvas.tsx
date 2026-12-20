@@ -2,7 +2,7 @@
 /* eslint-disable react-hooks/immutability -- three.js obyektlari React holati emas, joyida o'zgartiriladi */
 import { Canvas, useThree } from '@react-three/fiber';
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { NeutralToneMapping, PerspectiveCamera } from 'three';
+import { NeutralToneMapping, PerspectiveCamera, Raycaster, Vector2, type Object3D } from 'three';
 import { OrbitRig, type RigHandle, type StageHandle } from '@/components/viewer/orbit-rig';
 import { ENGRAVING_FONTS, type RingLook } from '@/lib/ring-look';
 import { loadRingGlb } from '@/three/load-glb';
@@ -24,6 +24,11 @@ interface Props {
   onReady: () => void;
   onFail: () => void;
   onGrab: () => void;
+  /** Tosh qo'yish rejimi: halqaga bosilgan joy (burchak va en bo'yicha ulush) qaytadi */
+  placing?: boolean;
+  onPlace?: (angle: number, offset: number) => void;
+  /** Qo'yilgan toshga bosilganda uning tartib raqami */
+  onPick?: (index: number) => void;
 }
 
 export default function RingCanvas(props: Props) {
@@ -36,11 +41,12 @@ export default function RingCanvas(props: Props) {
 
 const PREVIEW = 720;
 
-function Scene({ look, glb, view, spin, handle, onReady, onFail, onGrab }: Props) {
+function Scene({ look, glb, view, spin, handle, onReady, onFail, onGrab, placing, onPlace, onPick }: Props) {
   const gl = useThree((state) => state.gl);
   const scene = useThree((state) => state.scene);
   const aspect = useThree((state) => state.size.width / Math.max(1, state.size.height));
   const invalidate = useThree((state) => state.invalidate);
+  const camera = useThree((state) => state.camera);
   const rig = useRef<RigHandle>(null);
   const model = useRef<RingModel>(null);
   const stage = useRef<ReturnType<typeof createStageProps>>(null);
@@ -107,6 +113,47 @@ function Scene({ look, glb, view, spin, handle, onReady, onFail, onGrab }: Props
     // GLB yuklangach `revision` faqat kamerani joylaydi, modelni qayta yuklamaydi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, glb, glb ? 0 : revision, scene, invalidate, onFail]);
+
+  // Bosish (sudrash emas): qo'yilgan toshni tanlaydi yoki tosh qo'yish rejimida halqaga yangi tosh qo'yadi
+  const pick = useRef({ placing, onPlace, onPick, look });
+  useEffect(() => {
+    pick.current = { placing, onPlace, onPick, look };
+  });
+  useEffect(() => {
+    const element = gl.domElement;
+    let down: { x: number; y: number; at: number } | null = null;
+    const start = (event: PointerEvent) => { down = { x: event.clientX, y: event.clientY, at: performance.now() }; };
+    const end = (event: PointerEvent) => {
+      const from = down;
+      down = null;
+      const current = model.current;
+      if (!from || !current || glb || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 6 || performance.now() - from.at > 600) return;
+      const rect = element.getBoundingClientRect();
+      const ray = new Raycaster();
+      ray.setFromCamera(new Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1), camera);
+      const hits = ray.intersectObject(current.group, true);
+      const { placing: active, onPlace: place, onPick: choose, look: now } = pick.current;
+      const owner = (object: Object3D | null): number | null => (object ? (typeof object.userData.extra === 'number' ? object.userData.extra : owner(object.parent)) : null);
+      const stone = hits.map((hit) => owner(hit.object)).find((index) => index !== null);
+      if (stone !== undefined && stone !== null) return choose?.(stone);
+      if (!active || !place) return;
+      const hit = hits.find((h) => !h.object.name.startsWith('gem-'));
+      if (!hit) return;
+      const point = current.group.worldToLocal(hit.point.clone());
+      const radius = now.size / 2;
+      // Ichki sirtga qo'yilmaydi (tashqi sirt va yon qirra bo'ladi); markaziy tosh boshchasiga ham qo'yilmaydi
+      if (Math.hypot(point.x, point.y) < radius + 0.2) return;
+      const angle = Math.atan2(point.x, point.y);
+      if (now.stone && now.shape !== 'PLAIN' && now.shape !== 'ETERNITY' && Math.abs(angle) < 0.42) return;
+      place(angle, Math.max(-0.85, Math.min(0.85, point.z / (now.width / 2))));
+    };
+    element.addEventListener('pointerdown', start);
+    element.addEventListener('pointerup', end);
+    return () => {
+      element.removeEventListener('pointerdown', start);
+      element.removeEventListener('pointerup', end);
+    };
+  }, [gl, camera, glb]);
 
   // Yozuv paydo bo'lishi bilan uchala shrift yuklanadi: shrift almashganda kutish bo'lmaydi
   const words = look.engraving?.text;

@@ -280,7 +280,36 @@
     "ct": "{value} ct",
     "notFound": "Bu dizayn topilmadi. Yangisini boshlashingiz mumkin.",
     "loading": "3D ko‘rinish yuklanmoqda",
-    "failed": "3D ko‘rinish bu qurilmada ochilmadi. Tanlov va narx ishlashda davom etadi."
+    "failed": "3D ko‘rinish bu qurilmada ochilmadi. Tanlov va narx ishlashda davom etadi.",
+    "extras": "Qo‘shimcha toshlar",
+    "extrasHint": "Tosh turini va o‘lchamini tanlang, so‘ng 3D uzukning istalgan joyiga bosing. Ro‘yxatdan toshni tanlab, uzukka bossangiz, u o‘sha joyga ko‘chadi.",
+    "extraStone": "Qo‘shimcha tosh turi",
+    "placeStart": "Uzukka tosh qo‘yish",
+    "placeDone": "Tayyor",
+    "placeHint": "Tosh qo‘yish uchun halqaga bosing",
+    "smaller": "Kichiklashtirish",
+    "bigger": "Kattalashtirish",
+    "removeStone": "Toshni olib tashlash",
+    "clearStones": "Hamma qo‘shimcha toshlarni olib tashlash",
+    "backToCatalog": "Katalogga qaytish",
+    "baseLead": "Bu uzuk asosida o‘zingiznikini yarating: rang, proba, tosh, o‘lcham va gravyurani almashtiring, xohlagan joyga tosh qo‘shing.",
+    "catalogTitle": "Uzuk yaratish",
+    "catalogLead": "Bo‘limni oching, yoqqan uzukni tanlang va uni o‘zingizga moslang. Yoki uzukni noldan yasang.",
+    "scratch": "Noldan yasash",
+    "scratchLead": "Silliq halqa: toshlarni o‘zingiz joylaysiz",
+    "allRings": "Barcha uzuklar",
+    "ringsCount": "{count} ta uzuk",
+    "chooseRing": "O‘zgartirish uchun uzukni tanlang. Jami {count} ta.",
+    "from": "{price} dan",
+    "editRing": "O‘zgartirish",
+    "aiTitle": "So‘z bilan tushuntiring",
+    "aiLead": "Qanday uzuk xohlayotganingizni oddiy so‘z bilan yozing: o‘lchami, eni, metali, toshlari. Sun’iy intellekt uni noldan yasaydi, keyin o‘zingiz o‘zgartirasiz.",
+    "aiPlaceholder": "Masalan: 17 o‘lcham, oq oltin, o‘rtada 0,5 karatli brilliant, yon tomonlarida 6 ta mayda zumrad, ichiga «Madina» deb yozilsin",
+    "aiButton": "Yaratish",
+    "aiBusy": "Yaratilmoqda…",
+    "aiTile": "So‘z bilan yaratish",
+    "aiTileLead": "Yozing, sun’iy intellekt uzukni yasaydi",
+    "tryOn": "Kamerada kiyib ko‘rish"
   },
   "search": {
     "placeholder": "Taqinchoq nomi, artikul yoki turi",
@@ -532,7 +561,10 @@
     "issuedAt": "Berilgan sanani tekshiring",
     "consent": "Rozilik kerak",
     "identityOff": "Pasport ma’lumotini saqlash hali yoqilmagan",
-    "identityLocked": "Yozuv joriy shifr kaliti bilan ochilmadi"
+    "identityLocked": "Yozuv joriy shifr kaliti bilan ochilmadi",
+    "aiOff": "Sun’iy intellekt hozircha ulanmagan",
+    "aiFailed": "Sun’iy intellekt javob bermadi. Birozdan keyin qayta urinib ko‘ring",
+    "aiRefused": "Bu so‘rov bo‘yicha uzuk yaratib bo‘lmadi. Boshqacha yozib ko‘ring"
   },
   "identity": {
     "title": "Pasport ma’lumotlari",
@@ -554,5 +586,31 @@
     "later": "Keyinroq kiritaman",
     "locked": "Saqlangan yozuv ochilmadi. Ma’lumotni qayta kiriting.",
     "deleteAsk": "Pasport ma’lumotini o‘chirasizmi? Uni qaytarib bo‘lmaydi."
+  },
+  "assistant": {
+    "open": "Sun’iy intellekt yordamchini ochish",
+    "close": "Yopish",
+    "title": "ROYAL yordamchi",
+    "subtitle": "Sun’iy intellekt · savol bering yoki uzuk chizdiring",
+    "hello": "Assalomu alaykum! Do‘kon, yetkazib berish, narxlar haqida so‘rang yoki qanday uzuk xohlayotganingizni yozing: men uni noldan chizib, ikki xil variant ko‘rsataman.",
+    "ideaRing": "Menga nozik, oq oltindan, o‘rtasida brilliantli uzuk chizib ber",
+    "ideaDelivery": "Yetkazib berish qancha turadi?",
+    "ideaStores": "Do‘konlaringiz qayerda?",
+    "placeholder": "Savolingiz yoki uzuk tasviri…",
+    "send": "Yuborish",
+    "clear": "Tozalash",
+    "thinking": "Javob yozilmoqda",
+    "edit": "O‘zgartirish",
+    "tryOn": "Kiyib ko‘rish"
+  },
+  "tryOn": {
+    "title": "Kamerada kiyib ko‘rish",
+    "close": "Yopish",
+    "loading": "Kamera va qo‘lni aniqlash modeli yuklanmoqda…",
+    "searching": "Qo‘lingizni kaftini pastga qilib kameraga ko‘rsating",
+    "denied": "Kameraga ruxsat berilmadi. Brauzer sozlamalarida kamerani yoqing.",
+    "failed": "Qo‘lni aniqlash moduli yuklanmadi. Internetni tekshirib, qayta urinib ko‘ring.",
+    "switch": "Kamerani almashtirish",
+    "capture": "Rasmga olish"
   }
 }

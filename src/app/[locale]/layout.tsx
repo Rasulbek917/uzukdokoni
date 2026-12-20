@@ -10,11 +10,14 @@ import { Footer } from '@/components/layout/footer';
 import { Header } from '@/components/layout/header';
 import { BottomNav, MobileMenu } from '@/components/layout/mobile-nav';
 import { Providers } from '@/components/layout/providers';
+import { SiteAssistant } from '@/components/assistant/site-assistant';
+import { TelegramMiniApp } from '@/components/layout/telegram-mini-app';
 import { Toasts } from '@/components/layout/toasts';
 import { QuickView } from '@/components/product/quick-view-lazy';
 import { SearchOverlay } from '@/components/search/search-overlay';
 import { routing } from '@/i18n/routing';
 import { siteUrl } from '@/lib/seo';
+import { aiProviders } from '@/server/ai';
 import { getNavigation } from '@/server/content';
 
 export const revalidate = 300;
@@ -40,7 +43,7 @@ export default async function LocaleLayout({ children, params }: Props) {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  const nav = await getNavigation(locale);
+  const [nav, providers] = await Promise.all([getNavigation(locale), aiProviders()]);
   return (
     <html lang={locale} className={fontVariables}>
       <body>
@@ -55,6 +58,8 @@ export default async function LocaleLayout({ children, params }: Props) {
             <SearchOverlay />
             <QuickView />
             <Toasts />
+            <TelegramMiniApp />
+            {providers.length > 0 && <SiteAssistant />}
           </Providers>
         </NextIntlClientProvider>
       </body>

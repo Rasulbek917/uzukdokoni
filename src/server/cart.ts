@@ -29,10 +29,12 @@ export function describeRing(options: RingOptions, config: RingConfig) {
       pick(metal?.name, l), config.purity, `${SIZE[l]} ${formatDecimal(config.size / 10, l)}`,
       config.stone && `${pick(gem?.name, l)} ${formatDecimal(config.stone.milliCt / 1000, l)} ${CARAT[l]}`,
       config.engraving && `«${config.engraving.text}»`,
+      config.extras?.length && `+${config.extras.length} ${EXTRA[l]}`,
     ].filter(Boolean).join(' · '),
   );
 }
 
+const EXTRA: Localized = { uz: 'qo‘shimcha tosh', ru: 'доп. камней', en: 'extra stones' };
 const CUSTOM_NAME: Localized = { uz: 'Maxsus uzuk', ru: 'Кольцо на заказ', en: 'Custom ring' };
 
 export interface ResolvedLine {

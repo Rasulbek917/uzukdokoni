@@ -15,6 +15,12 @@ const FIELDS: Record<Exclude<SettingsKey, 'home'>, FieldDef[]> = {
   configurator: [{ name: 'engravingPrice', label: 'Gravyura narxi', type: 'money', required: true }, { name: 'discountPct', label: 'Konstruktorga chegirma, %', type: 'number', required: true }, localized('productionDays', 'Tayyorlash muddati')],
   about: [localized('title', 'Sarlavha'), localized('lead', 'Kirish matni', true), localized('body', 'Asosiy matn', true, MARKUP), { name: 'image', label: 'Rasm', type: 'image' }],
   info: [localized('delivery', 'Yetkazib berish va to‘lov', true, `${MARKUP}. {courierPrice}, {courierDays}, {regionalPrice}, {regionalDays}, {freeFrom}, {productionDays} o‘rniga sozlamadagi qiymat qo‘yiladi`), localized('warranty', 'Kafolat va qaytarish', true, MARKUP), localized('size-guide', 'O‘lchamni aniqlash', true, MARKUP), localized('care', 'Parvarish', true, MARKUP), localized('privacy', 'Maxfiylik siyosati', true, MARKUP)],
+  telegram: [text('adminChatIds', 'Admin chat ID', { hint: 'Botga /id yozing, kelgan raqamni shu yerga qo‘ying. Bir nechta bo‘lsa vergul bilan: 123456789, -1001234567890 (guruh)' })],
+  ai: [{
+    name: 'provider', label: 'Qaysi sun’iy intellekt', type: 'select', required: true,
+    options: [{ value: 'auto', label: 'Avtomatik (kaliti borini)' }, { value: 'claude', label: 'Claude (Anthropic)' }, { value: 'gemini', label: 'Gemini (Google)' }, { value: 'off', label: 'O‘chirilgan' }],
+    hint: 'Kalitlar serverdagi .env faylida: ANTHROPIC_API_KEY va/yoki GEMINI_API_KEY. Avtomatikda ikkalasi bo‘lsa Claude, u ishlamasa Gemini ishlatiladi.',
+  }],
   footer: [localized('text', 'Brend haqida qisqa matn', true), { ...localized('legal', 'Yuridik ma’lumot', true, 'STIR, yuridik manzil va hokazo'), required: false }],
 };
 const SECTIONS: Record<Settings['home']['sections'][number]['key'], string> = { categories: 'Kategoriyalar', bestsellers: 'Eng ko‘p sotilganlar', configurator: 'Uzuk yaratish bloki', new: 'Yangi mahsulotlar', collections: 'Maxsus kolleksiyalar', sale: 'Chegirmadagilar', recommended: 'Siz uchun tavsiyalar', services: 'Xizmatlar', recent: 'Oxirgi ko‘rilganlar' };

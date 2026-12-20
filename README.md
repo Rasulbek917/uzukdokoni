@@ -37,6 +37,10 @@ O‘z PostgreSQL serveringiz bo‘lsa, `db:local` o‘rniga `.env` dagi `DATABAS
 1. Telegramda @BotFather’ga `/newbot` yozing, nom va username bering.
 2. Bergan tokenni `.env` dagi `TELEGRAM_BOT_TOKEN=` ga qo‘ying va serverni qayta ishga tushiring. Tokenni hech kimga yubormang.
 
+**Buyurtma xabarnomasi.** Admin botga `/id` yozadi, kelgan raqamni admin panel → «Matn va sozlamalar» → «Telegram xabarnoma» ga qo‘yib saqlaydi (bir nechta bo‘lsa vergul bilan; guruh ID si `-100…` bilan boshlanadi, bot guruhga qo‘shilgan bo‘lishi kerak). Shundan keyin bot bu chatni admin deb taniydi va har yangi buyurtmada mahsulot rasmlari, narxi, mijoz ismi, telefoni, manzili va jami summani yuboradi.
+
+**AI hisobot.** Admin chatida `/hisobot` (yoki `/hisobot kecha`, `/hisobot 7`, `/hisobot 30`) yozilsa, bot tushum grafigi, eng ko‘p sotilgan buyumlar rasmlari va sun’iy intellekt tahlilini yuboradi. Xuddi shuni admin panel → «AI tahlilchi» sahifasida «bugun analiz qil va Telegramga yubor» deb so‘rab ham qilsa bo‘ladi.
+
 Mijoz saytda «Telegramni ochish»ni bosadi, botda raqamini ulashadi va kelgan 6 xonali kodni saytga yozadi. Kod 10 daqiqa va faqat so‘ragan brauzerda ishlaydi. `NEXT_PUBLIC_SITE_URL` `https://` bo‘lsa, webhook o‘zi ulanadi. Aks holda bot xabarlarni server so‘rab turadi. Bitta tokenni bir vaqtda ikkita serverda ishlatmang.
 
 ### Pasport ma’lumotlari
@@ -75,6 +79,7 @@ Kalit bo‘lmasa, xizmat o‘chiq yoki sinov rejimida ishlaydi va buni sayt ochi
 | SMS (Eskiz) | `SMS_PROVIDER=eskiz`, `ESKIZ_EMAIL`, `ESKIZ_PASSWORD`, `ESKIZ_FROM` | Ishlab chiqishda kod sahifada chiqadi. Production’da telefon orqali kirish o‘chiq, mehmon sifatida buyurtma ishlaydi |
 | Telegram orqali kirish | `TELEGRAM_BOT_TOKEN` | Ishlab chiqishda belgilangan sinov oynasi chiqadi. Production’da bu usul ko‘rinmaydi |
 | Google orqali kirish | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Tugma ko‘rinmaydi |
+| Sun’iy intellekt (saytdagi yordamchi, uzukni so‘z bilan yaratish, AI tahlilchi) | `ANTHROPIC_API_KEY` (Claude) va (yoki) `GEMINI_API_KEY`, `GEMINI_MODEL` | Yon tomondagi AI tugmasi va «So‘z bilan tushuntiring» oynasi ko‘rinmaydi. Qaysi xizmat ishlashini admin panel → Sun’iy intellekt bo‘limida tanlaysiz |
 | Click | `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `CLICK_SECRET_KEY` | Sinov rejimi |
 | Payme, bank kartasi | `PAYME_MERCHANT_ID`, `PAYME_KEY` | Sinov rejimi |
 | Uzum Bank | Adapter hali yo‘q, shartnoma hujjatlari kerak | Sinov rejimi |

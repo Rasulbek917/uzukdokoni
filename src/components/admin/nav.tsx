@@ -1,7 +1,7 @@
 'use client';
 import {
   Award, Bell, BookOpen, ChartNoAxesCombined, Coins, ExternalLink, Gem, History, Image as ImageIcon, LayoutDashboard, Layers, LogOut, Megaphone, Menu, MessageSquareText, PackageOpen, PencilRuler, Ruler,
-  Search, Settings, ShoppingBag, Store, Tag, TicketPercent, UserCog, Users, X, type LucideIcon,
+  Search, Settings, ShoppingBag, Sparkles, Store, Tag, TicketPercent, UserCog, Users, X, type LucideIcon,
 } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import Link from 'next/link';
@@ -15,7 +15,7 @@ type Role = 'SUPER_ADMIN' | 'ADMIN' | 'MANAGER';
 const LEVEL: Record<Role, number> = { MANAGER: 1, ADMIN: 2, SUPER_ADMIN: 3 };
 type Item = [href: string, label: string, icon: LucideIcon, count?: 'orders' | 'reviews'];
 const GROUPS: { title?: string; level: number; items: Item[] }[] = [
-  { level: 1, items: [['/admin', 'Umumiy ko‘rinish', LayoutDashboard], ['/admin/reports', 'Statistika', ChartNoAxesCombined], ['/admin/orders', 'Buyurtmalar', ShoppingBag, 'orders'], ['/admin/custom-rings', 'Maxsus uzuklar', PencilRuler], ['/admin/customers', 'Mijozlar', Users]] },
+  { level: 1, items: [['/admin', 'Umumiy ko‘rinish', LayoutDashboard], ['/admin/reports', 'Statistika', ChartNoAxesCombined], ['/admin/ai', 'AI tahlilchi', Sparkles], ['/admin/orders', 'Buyurtmalar', ShoppingBag, 'orders'], ['/admin/custom-rings', 'Maxsus uzuklar', PencilRuler], ['/admin/customers', 'Mijozlar', Users]] },
   { title: 'Katalog', level: 2, items: [['/admin/products', 'Mahsulotlar', Gem], ['/admin/stock', 'Ombor', PackageOpen], ['/admin/categories', 'Kategoriyalar', Tag], ['/admin/collections', 'Kolleksiyalar', BookOpen], ['/admin/reviews', 'Sharhlar', MessageSquareText, 'reviews']] },
   { title: 'Sayt', level: 2, items: [['/admin/banners', 'Bannerlar', ImageIcon], ['/admin/promotions', 'E’lonlar', Megaphone], ['/admin/coupons', 'Promokodlar', TicketPercent], ['/admin/stores', 'Do‘konlar', Store], ['/admin/settings', 'Matn va sozlamalar', Settings]] },
   { title: 'Konstruktor', level: 2, items: [['/admin/ring-models', 'Uzuk modellari', Layers], ['/admin/purities', 'Oltin narxi', Coins], ['/admin/gemstones', 'Toshlar', Gem], ['/admin/metals', 'Metallar', Award], ['/admin/sizes', 'O‘lchamlar', Ruler]] },

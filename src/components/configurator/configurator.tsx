@@ -1,29 +1,38 @@
 'use client';
 import { useMutation } from '@tanstack/react-query';
-import { ChevronUp } from 'lucide-react';
+import { ArrowLeft, Camera, ChevronUp } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useMe, useToastError } from '@/hooks/use-shop';
+import { Link } from '@/i18n/routing';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import type { Locale } from '@/lib/locale';
+import { pick, type Locale } from '@/lib/locale';
 import { formatDecimal, formatPrice } from '@/lib/money';
 import { DEFAULT_CONFIG, fitConfig, lookOf, quoteRing, ringConfigSchema, type RingConfig, type RingOptions } from '@/lib/ring-config';
 import { localePath } from '@/lib/seo';
 import { useShop, useUi } from '@/store/shop';
 import type { RingView } from '@/three/ring-stage';
-import { Options } from './options';
+import { AiPanel } from './ai-panel';
+import { Extras, Options, type ExtraPick } from './options';
 import type { RingCanvasHandle } from './ring-canvas';
 import { RingStage } from './ring-stage';
+
+const TryOn = lazy(() => import('../try-on/try-on'));
 
 interface Props {
   options: RingOptions;
   initial: RingConfig;
   productionDays: string;
   missing: boolean;
+  /** Noldan yasash: tosh qo'yish rejimi darhol yoqiladi */
+  scratch?: boolean;
+  /** Sun'iy intellekt ulangan bo'lsa matndan yaratish oynasi chiqadi; `ai` — uni darhol ochish */
+  aiEnabled?: boolean;
+  ai?: boolean;
 }
 
-export function Configurator({ options, initial, productionDays, missing }: Props) {
+export function Configurator({ options, initial, productionDays, missing, scratch = false, aiEnabled = false, ai = false }: Props) {
   const t = useTranslations('custom');
   const p = useTranslations('product');
   const locale = useLocale() as Locale;
@@ -31,6 +40,10 @@ export function Configurator({ options, initial, productionDays, missing }: Prop
   const [text, setText] = useState(initial.engraving?.text ?? '');
   const [view, setView] = useState<RingView>('side');
   const [details, setDetails] = useState(false);
+  const [placing, setPlacing] = useState(scratch && !ai);
+  const [tryOn, setTryOn] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [extraPick, setExtraPick] = useState<ExtraPick>({ code: 'DIAMOND', milliCt: 50 });
   const canvas = useRef<RingCanvasHandle>(null);
   const toast = useUi((s) => s.toast);
   const open = useUi((s) => s.open);
@@ -55,7 +68,19 @@ export function Configurator({ options, initial, productionDays, missing }: Prop
   const textOk = !config.engraving || config.engraving.text === text.trim();
   const quote = quoteRing(options, config);
   const model = options.models.find((m) => m.slug === config.model)!;
-  const look = useMemo(() => lookOf(model, config), [model, config]);
+  const base = config.base ? options.bases.find((b) => b.slug === config.base) ?? null : null;
+  const look = useMemo(() => lookOf(model, config, base), [model, config, base]);
+
+  // Bosilgan joyga yangi tosh qo'yiladi; ro'yxatda tosh tanlangan bo'lsa, o'sha tosh ko'chadi
+  const place = (angle: number, offset: number) => {
+    const extras = config.extras ?? [];
+    if (selected !== null && extras[selected]) {
+      change({ extras: extras.map((e, i) => (i === selected ? { ...e, angle, offset } : e)) });
+      return;
+    }
+    if (extras.length >= 24) return setPlacing(false);
+    change({ extras: [...extras, { ...extraPick, angle, offset }] });
+  };
 
   // O'zgarmagan dizayn qayta saqlanmaydi: ulashish, saqlash va buyurtma bitta kodni ishlatadi
   const stored = useRef<{ key: string; code: string } | null>(null);
@@ -84,12 +109,14 @@ export function Configurator({ options, initial, productionDays, missing }: Prop
     onError: toastError,
   });
   const restart = () => {
-    const fresh = fitConfig(options, DEFAULT_CONFIG);
+    const fresh = fitConfig(options, base ? { ...DEFAULT_CONFIG, model: base.model, base: base.slug, ...base.start } : DEFAULT_CONFIG);
+    setSelected(null);
+    setPlacing(false);
     setConfig(fresh);
     setText('');
     setView('side');
     canvas.current?.reset();
-    history.replaceState(null, '', location.pathname);
+    history.replaceState(null, '', `${location.pathname}?${base ? `base=${base.slug}` : `model=${fresh.model}`}`);
   };
 
   const busy = submit.isPending || !quote || !textOk;
@@ -103,15 +130,32 @@ export function Configurator({ options, initial, productionDays, missing }: Prop
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(400px,2fr)]">
       <div className="bg-cream max-lg:sticky max-lg:top-[var(--head)] max-lg:z-10 max-lg:transition-[top] max-lg:duration-[450ms] max-lg:ease-lux">
-        <RingStage look={look} glb={model.glbUrl} poster={model.image} view={view} onView={setView} handle={canvas} className="h-[42svh] min-h-[250px] lg:sticky lg:top-[var(--head)] lg:h-[calc(100svh-168px)] lg:min-h-[440px] lg:transition-[top] lg:duration-[450ms] lg:ease-lux" />
+        <RingStage look={look} glb={base || placing || config.extras?.length ? null : model.glbUrl} poster={base?.image ?? model.image} placing={placing} onPlace={place} onPick={(index) => setSelected(selected === index ? null : index)} view={view} onView={setView} handle={canvas} className="h-[42svh] min-h-[250px] lg:sticky lg:top-[var(--head)] lg:h-[calc(100svh-168px)] lg:min-h-[440px] lg:transition-[top] lg:duration-[450ms] lg:ease-lux" />
       </div>
 
       <div className="bg-white px-5 md:px-10 lg:px-10 2xl:px-14">
-        <header className="pt-7 pb-2 lg:pt-10">
-          <h1 className="text-[2.25rem] md:text-[3rem]">{t('title')}</h1>
-          <p className="mt-2 text-muted">{missing ? t('notFound') : t('lead')}</p>
+        <header className="pt-5 pb-2 lg:pt-8">
+          <Link href="/custom-ring" className="link-line inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-muted"><ArrowLeft size={14} aria-hidden />{t('backToCatalog')}</Link>
+          <h1 className="mt-2 text-[2.25rem] md:text-[3rem]">{base ? pick(base.name, locale) : t('title')}</h1>
+          <p className="mt-2 text-muted">{missing ? t('notFound') : base ? t('baseLead') : t('lead')}</p>
+          <button type="button" onClick={() => setTryOn(true)} className="btn btn-line btn-sm mt-4"><Camera size={15} aria-hidden />{t('tryOn')}</button>
         </header>
+        {aiEnabled && (
+          <AiPanel
+            autoFocus={ai}
+            className="mb-6"
+            onDesign={(next) => {
+              setConfig(fitConfig(options, next));
+              setText(next.engraving?.text ?? '');
+              setSelected(null);
+              setPlacing(false);
+              setView(next.engraving ? 'inner' : 'side');
+              canvas.current?.reset();
+            }}
+          />
+        )}
         <Options options={options} config={config} engravingText={text} onChange={change} onEngravingText={changeText} />
+        <Extras options={options} config={config} choice={extraPick} placing={placing} selected={selected} onPick={setExtraPick} onPlacing={(on) => { setPlacing(on); if (on) setView('side'); }} onSelect={setSelected} onChange={(patch) => change(patch)} />
         <div className="flex flex-wrap gap-x-6 gap-y-1 py-5 text-sm">
           <button type="button" disabled={busy} onClick={() => submit.mutate('save')} className="link-line min-h-11 font-semibold">{t('save')}</button>
           <button type="button" disabled={busy} onClick={() => submit.mutate('share')} className="link-line min-h-11 font-semibold">{t('share')}</button>
@@ -135,6 +179,11 @@ export function Configurator({ options, initial, productionDays, missing }: Prop
           </div>
         </div>
       </div>
+      {tryOn && (
+        <Suspense fallback={null}>
+          <TryOn look={look} onClose={() => setTryOn(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

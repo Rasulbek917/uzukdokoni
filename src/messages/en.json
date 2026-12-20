@@ -280,7 +280,36 @@
     "ct": "{value} ct",
     "notFound": "This design was not found. You can start a new one.",
     "loading": "Loading the 3D view",
-    "failed": "The 3D view did not open on this device. Options and price still work."
+    "failed": "The 3D view did not open on this device. Options and price still work.",
+    "extras": "Extra stones",
+    "extrasHint": "Choose a stone and size, then tap anywhere on the 3D ring. Select a stone in the list and tap the ring to move it.",
+    "extraStone": "Extra stone type",
+    "placeStart": "Place stones on the ring",
+    "placeDone": "Done",
+    "placeHint": "Tap the band to place a stone",
+    "smaller": "Make smaller",
+    "bigger": "Make bigger",
+    "removeStone": "Remove stone",
+    "clearStones": "Remove all extra stones",
+    "backToCatalog": "Back to catalogue",
+    "baseLead": "Make it your own: change the gold, fineness, stone, size and engraving, and add stones anywhere.",
+    "catalogTitle": "Create a ring",
+    "catalogLead": "Open a section, pick a ring you like and make it yours. Or build a ring from scratch.",
+    "scratch": "From scratch",
+    "scratchLead": "A plain band: you place the stones",
+    "allRings": "All rings",
+    "ringsCount": "{count} rings",
+    "chooseRing": "Choose a ring to change. {count} in total.",
+    "from": "from {price}",
+    "editRing": "Customise",
+    "aiTitle": "Describe it in words",
+    "aiLead": "Write what ring you want in plain words: size, width, metal, stones. The AI builds it from scratch, then you can change anything.",
+    "aiPlaceholder": "For example: size 17, white gold, a 0.5 ct diamond in the centre, 6 small emeralds on the sides, engraved “Madina” inside",
+    "aiButton": "Create",
+    "aiBusy": "Creating…",
+    "aiTile": "Create with words",
+    "aiTileLead": "Describe it — the AI builds the ring",
+    "tryOn": "Try on with camera"
   },
   "search": {
     "placeholder": "Name, SKU or type",
@@ -532,7 +561,10 @@
     "issuedAt": "Check the issue date",
     "consent": "Consent is required",
     "identityOff": "Saving passport details is not enabled yet",
-    "identityLocked": "The record could not be opened with the current key"
+    "identityLocked": "The record could not be opened with the current key",
+    "aiOff": "The AI assistant is not connected yet",
+    "aiFailed": "The AI did not respond. Please try again in a moment",
+    "aiRefused": "We could not create a ring from this request. Try describing it differently"
   },
   "identity": {
     "title": "Passport details",
@@ -554,5 +586,31 @@
     "later": "I will add this later",
     "locked": "The saved record could not be opened. Please enter your details again.",
     "deleteAsk": "Delete your passport details? This cannot be undone."
+  },
+  "assistant": {
+    "open": "Open the AI assistant",
+    "close": "Close",
+    "title": "ROYAL assistant",
+    "subtitle": "AI · ask anything or get a ring drawn",
+    "hello": "Hello! Ask about the shop, delivery or prices, or describe the ring you want — I will draw it from scratch in two versions.",
+    "ideaRing": "Draw me a delicate white gold ring with a diamond in the centre",
+    "ideaDelivery": "How much is delivery?",
+    "ideaStores": "Where are your stores?",
+    "placeholder": "Your question or ring idea…",
+    "send": "Send",
+    "clear": "Clear",
+    "thinking": "Writing a reply",
+    "edit": "Customise",
+    "tryOn": "Try on"
+  },
+  "tryOn": {
+    "title": "Try on with your camera",
+    "close": "Close",
+    "loading": "Loading the camera and hand tracking…",
+    "searching": "Show the back of your hand to the camera",
+    "denied": "Camera access was blocked. Allow the camera in your browser settings.",
+    "failed": "Hand tracking could not load. Check your connection and try again.",
+    "switch": "Switch camera",
+    "capture": "Take a photo"
   }
 }

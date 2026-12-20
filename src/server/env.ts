@@ -9,6 +9,8 @@ export const env = {
   redisUrl: get('REDIS_URL'),
   google: get('AUTH_GOOGLE_ID') && get('AUTH_GOOGLE_SECRET') ? true : false,
   telegram: get('TELEGRAM_BOT_TOKEN'),
+  anthropic: get('ANTHROPIC_API_KEY'),
+  gemini: get('GEMINI_API_KEY') ? { key: get('GEMINI_API_KEY')!, model: get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite' } : null,
   sms: get('SMS_PROVIDER'),
   click:
     get('CLICK_SERVICE_ID') && get('CLICK_MERCHANT_ID') && get('CLICK_SECRET_KEY')

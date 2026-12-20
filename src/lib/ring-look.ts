@@ -17,8 +17,10 @@ export interface Engraving {
 }
 
 /** PLAIN — halqa, SOLITAIRE — changakli tosh, HALO — tosh atrofida mayda toshlar, ETERNITY — aylana bo'ylab toshlar, BEZEL — gardishli tosh */
-export type RingShape = 'PLAIN' | 'SOLITAIRE' | 'HALO' | 'ETERNITY' | 'BEZEL';
-export type Pattern = 'girih' | 'islimi' | 'hammered';
+export const RING_SHAPES = ['PLAIN', 'SOLITAIRE', 'HALO', 'ETERNITY', 'BEZEL'] as const;
+export type RingShape = (typeof RING_SHAPES)[number];
+export const PATTERNS = ['girih', 'islimi', 'hammered'] as const;
+export type Pattern = (typeof PATTERNS)[number];
 
 export interface RingLook {
   shape: RingShape;
@@ -38,6 +40,8 @@ export interface RingLook {
   /** Markaziy tosh yonidagi ikki tosh turi */
   sides?: GemCode | null;
   engraving?: Engraving | null;
+  /** Mijoz o'zi joylagan qo'shimcha toshlar. `angle` — halqa bo'ylab (0 = tepa, radian), `offset` — en bo'ylab −1…1 */
+  extras?: { type: GemCode; carat: number; angle: number; offset: number }[] | null;
   /** Juftlik to'plami: ikkinchi uzukning farqlari */
   pair?: Partial<Omit<RingLook, 'pair'>> | null;
 }

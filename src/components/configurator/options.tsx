@@ -7,7 +7,7 @@ import { Link } from '@/i18n/routing';
 import { cn } from '@/lib/cn';
 import { pick, type Locale } from '@/lib/locale';
 import { formatDecimal } from '@/lib/money';
-import { allowedCarats, ENGRAVING_MAX, type RingConfig, type RingOptions } from '@/lib/ring-config';
+import { allowedCarats, ENGRAVING_MAX, EXTRA_CARATS, EXTRA_MAX, extraPrice, type RingConfig, type RingOptions } from '@/lib/ring-config';
 import { ENGRAVING_FONTS, type StoneShape } from '@/lib/ring-look';
 import type { RingView } from '@/three/ring-stage';
 
@@ -58,11 +58,11 @@ export function Options({ options, config, engravingText, onChange, onEngravingT
       <Group label={t('model')} value={pick(model.name, locale)}>
         <div role="radiogroup" aria-label={t('model')} className="grid grid-cols-4 gap-2">
           {options.models.map((item) => (
-            <button key={item.slug} type="button" role="radio" aria-checked={item.slug === model.slug} onClick={() => onChange({ model: item.slug }, 'side')} className="group text-left">
-              <span className={cn('relative block aspect-square overflow-hidden border bg-cream transition-colors duration-200', item.slug === model.slug ? 'border-ink' : 'border-transparent group-hover:border-gold')}>
+            <button key={item.slug} type="button" role="radio" aria-checked={!config.base && !config.style && item.slug === model.slug} onClick={() => onChange({ model: item.slug, base: null, style: null }, 'side')} className="group text-left">
+              <span className={cn('relative block aspect-square overflow-hidden border bg-cream transition-colors duration-200', !config.base && !config.style && item.slug === model.slug ? 'border-ink' : 'border-transparent group-hover:border-gold')}>
                 {item.image && <Image src={item.image} alt="" fill sizes="140px" className="object-cover transition-transform duration-500 ease-lux group-hover:scale-[1.05]" />}
               </span>
-              <span className={cn('mt-1.5 block truncate text-xs', item.slug === model.slug ? 'font-semibold' : 'text-muted')}>{pick(item.name, locale)}</span>
+              <span className={cn('mt-1.5 block truncate text-xs', !config.base && !config.style && item.slug === model.slug ? 'font-semibold' : 'text-muted')}>{pick(item.name, locale)}</span>
             </button>
           ))}
         </div>
@@ -167,5 +167,77 @@ function EngravingInput({ kind, value, onChange }: { kind: 'NAME' | 'DATE' | 'TE
       />
       <p id="engraving-note" className={cn('mt-1.5 text-[0.8125rem] tabular-nums', bad ? 'text-danger' : 'text-muted')}>{bad ? t('engravingBad') : t('left', { count: ENGRAVING_MAX - value.length })}</p>
     </div>
+  );
+}
+
+export interface ExtraPick {
+  code: NonNullable<RingConfig['stone']>['code'];
+  milliCt: number;
+}
+
+interface ExtrasProps {
+  options: RingOptions;
+  config: RingConfig;
+  choice: ExtraPick;
+  placing: boolean;
+  selected: number | null;
+  onPick: (pick: ExtraPick) => void;
+  onPlacing: (placing: boolean) => void;
+  onSelect: (index: number | null) => void;
+  onChange: (patch: Partial<RingConfig>) => void;
+}
+
+/** Mijoz o'zi joylaydigan toshlar: turi va o'lchami tanlanadi, so'ng 3D uzukka bosib qo'yiladi. */
+export function Extras({ options, config, choice, placing, selected, onPick, onPlacing, onSelect, onChange }: ExtrasProps) {
+  const t = useTranslations('custom');
+  const locale = useLocale() as Locale;
+  const extras = config.extras ?? [];
+  const sizes = EXTRA_CARATS.filter((milliCt) => extraPrice(options, { code: choice.code, milliCt }) !== null);
+  const gems = options.gemstones.filter((g) => EXTRA_CARATS.some((milliCt) => extraPrice(options, { code: g.code, milliCt }) !== null));
+  const resize = (index: number, step: number) => {
+    const extra = extras[index]!;
+    const own = EXTRA_CARATS.filter((milliCt) => extraPrice(options, { code: extra.code, milliCt }) !== null);
+    const next = own[Math.max(0, Math.min(own.length - 1, own.indexOf(extra.milliCt as (typeof EXTRA_CARATS)[number]) + step))];
+    if (next) onChange({ extras: extras.map((e, i) => (i === index ? { ...e, milliCt: next } : e)) });
+  };
+  if (!gems.length) return null;
+  return (
+    <Group label={t('extras')} value={extras.length ? String(extras.length) : undefined}>
+      <p className="mb-3 text-sm text-muted">{t('extrasHint')}</p>
+      <div role="radiogroup" aria-label={t('extraStone')} className="flex flex-wrap gap-2">
+        {gems.map((gem) => (
+          <button key={gem.code} type="button" role="radio" aria-checked={gem.code === choice.code} onClick={() => onPick({ ...choice, code: gem.code as ExtraPick['code'] })} className="choice">
+            <span aria-hidden className="h-3.5 w-3.5 rotate-45 shadow-[inset_0_0_0_1px_rgb(25_25_25/0.2)]" style={{ background: gem.hex }} />{pick(gem.name, locale)}
+          </button>
+        ))}
+      </div>
+      <div role="radiogroup" aria-label={t('carat')} className="mt-3 flex flex-wrap gap-2">
+        {sizes.map((milliCt) => (
+          <button key={milliCt} type="button" role="radio" aria-checked={milliCt === choice.milliCt} onClick={() => onPick({ ...choice, milliCt })} className="choice tabular-nums">{t('ct', { value: formatDecimal(milliCt / 1000, locale) })}</button>
+        ))}
+      </div>
+      <button type="button" aria-pressed={placing} disabled={extras.length >= EXTRA_MAX} onClick={() => onPlacing(!placing)} className={cn('btn mt-4 w-full', placing ? 'btn-solid' : 'btn-line')}>
+        {placing ? t('placeDone') : t('placeStart')}
+      </button>
+      {extras.length > 0 && (
+        <ul className="mt-4 border-t border-line text-sm">
+          {extras.map((extra, index) => {
+            const gem = options.gemstones.find((g) => g.code === extra.code);
+            return (
+              <li key={index} className={cn('flex items-center gap-2 border-b border-line py-1.5', selected === index && 'bg-cream')}>
+                <button type="button" onClick={() => onSelect(selected === index ? null : index)} className="flex min-h-10 flex-1 items-center gap-2 text-left">
+                  <span aria-hidden className="h-3 w-3 rotate-45" style={{ background: gem?.hex }} />
+                  <span className={cn(selected === index && 'font-semibold')}>{index + 1}. {pick(gem?.name, locale)} · {t('ct', { value: formatDecimal(extra.milliCt / 1000, locale) })}</span>
+                </button>
+                <button type="button" aria-label={t('smaller')} onClick={() => resize(index, -1)} className="grid h-10 w-10 place-items-center border border-line text-lg leading-none">−</button>
+                <button type="button" aria-label={t('bigger')} onClick={() => resize(index, 1)} className="grid h-10 w-10 place-items-center border border-line text-lg leading-none">+</button>
+                <button type="button" aria-label={t('removeStone')} onClick={() => { onChange({ extras: extras.filter((_, i) => i !== index) }); onSelect(null); }} className="grid h-10 w-10 place-items-center text-muted hover:text-danger">×</button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {extras.length > 0 && <button type="button" onClick={() => { onChange({ extras: [] }); onSelect(null); }} className="link-line mt-3 min-h-10 text-xs text-muted">{t('clearStones')}</button>}
+    </Group>
   );
 }

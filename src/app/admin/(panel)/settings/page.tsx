@@ -6,7 +6,7 @@ import { staffPage } from '@/server/admin';
 import { getSettings } from '@/server/settings';
 
 export const metadata: Metadata = { title: 'Matn va sozlamalar' };
-const TITLES: Record<SettingsKey, string> = { contact: 'Aloqa', delivery: 'Yetkazish', home: 'Bosh sahifa', about: 'Brend haqida', info: 'Axborot sahifalari', configurator: 'Konstruktor narxi', footer: 'Pastki qism' };
+const TITLES: Record<SettingsKey, string> = { contact: 'Aloqa', delivery: 'Yetkazish', home: 'Bosh sahifa', about: 'Brend haqida', info: 'Axborot sahifalari', configurator: 'Konstruktor narxi', footer: 'Pastki qism', telegram: 'Telegram xabarnoma', ai: 'Sun’iy intellekt' };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   await staffPage('ADMIN');

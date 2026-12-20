@@ -373,6 +373,27 @@ function createSingle(look: RingLook): RingModel {
     }
   }
 
+  // Mijoz o'zi joylagan toshlar: halqa sirtiga o'tiradi, to'rtta donador changak bilan
+  look.extras?.forEach(({ type, carat, angle, offset }, index) => {
+    const small = stoneSize('ROUND', carat);
+    const v = Math.max(-0.9, Math.min(0.9, offset));
+    const r = surface(band, angle, v) - small.mean * 0.02;
+    const z = v * band.half(angle);
+    const tilt = Math.asin(Math.max(-0.6, Math.min(0.6, v * 0.6)));
+    addStone(small, type, 3, (mesh) => {
+      mesh.position.set(Math.sin(angle) * r, Math.cos(angle) * r, z);
+      mesh.rotation.set(tilt, 0, -angle, 'ZXY');
+      mesh.userData.extra = index;
+    });
+    const step = small.a / (radius + 1.5);
+    for (const [da, dz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
+      const at = angle + da * step * 0.78;
+      const bz = z + dz * small.a * 0.74;
+      const br = surface(band, at, Math.max(-1, Math.min(1, bz / band.half(at)))) + 0.05;
+      beads.push({ at: new Vector3(Math.sin(at) * br, Math.cos(at) * br, bz), radius: 0.12 + small.a * 0.05 });
+    }
+  });
+
   // Naqsh va hoshiya
   const outerRadius = surface(band, Math.PI, 0);
   const relief = look.pattern && shape !== 'ETERNITY' ? patternRelief(look.pattern) : null;

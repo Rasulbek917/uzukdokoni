@@ -40,7 +40,16 @@ export const settingsSchemas = {
   about: z.object({ title: localized(160), lead: localized(600), body: localized(8000), image: text(400) }),
   info: z.object({ delivery: localized(8000), warranty: localized(8000), 'size-guide': localized(8000), care: localized(8000), privacy: localized(8000) }),
   footer: z.object({ text: localized(400), legal: localized(400) }),
+  telegram: z.object({
+    adminChatIds: text(300).regex(/^[\d\s,-]*$/, 'chatIds'),
+  }),
+  /** Uzukni matndan yaratish. Kalitlar .env da: ANTHROPIC_API_KEY, GEMINI_API_KEY */
+  ai: z.object({ provider: z.enum(['auto', 'claude', 'gemini', 'off']) }),
 } as const;
+
+/** «123, -100456» → [123, -100456]. Guruh ID si minus bilan boshlanadi. */
+export const parseChatIds = (value: string) =>
+  [...new Set(value.split(/[\s,]+/).filter((id) => /^-?\d{3,20}$/.test(id)))];
 
 export type SettingsKey = keyof typeof settingsSchemas;
 export type Settings = { [K in SettingsKey]: z.infer<(typeof settingsSchemas)[K]> };
@@ -98,4 +107,6 @@ export const DEFAULT_SETTINGS: Settings = {
     },
     legal: { uz: '', ru: '', en: '' },
   },
+  telegram: { adminChatIds: '' },
+  ai: { provider: 'auto' },
 };

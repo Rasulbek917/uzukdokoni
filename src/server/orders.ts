@@ -6,7 +6,9 @@ import { ApiError } from '@/lib/api-error';
 import { NEXT_STATUS, type OrderStatusId, type orderRequestSchema } from '@/lib/order';
 import { couponDiscount, deliveryPrices, findCoupon, resolveItems } from './cart';
 import { refreshProduct } from './catalog';
+import { after } from 'next/server';
 import { db, type Tx } from './db';
+import { notifyNewOrder } from './order-notify';
 import { paymentOptions } from './payments';
 
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
@@ -48,7 +50,7 @@ export async function createOrder(
   if (pickup && !input.oneClick && !(await db.store.findFirst({ where: { id: customer.storeId, active: true, pickup: true } })))
     throw new ApiError('validation', 422);
 
-  return db.$transaction(
+  const created = await db.$transaction(
     async (tx) => {
       const lines = await resolveItems(input.items, tx);
       if (lines.length !== input.items.length) throw new ApiError('cartChanged', 409);
@@ -117,10 +119,14 @@ export async function createOrder(
         await tx.notification.create({ data: { userId, type: 'ORDER', data: { number: order.number, status: 'NEW' } } });
         await tx.cartItem.deleteMany({ where: { cart: { userId } } });
       }
-      return { number: order.number, accessToken: order.accessToken, paymentMethod: order.paymentMethod };
+      return { id: order.id, number: order.number, accessToken: order.accessToken, paymentMethod: order.paymentMethod };
     },
     { timeout: 20_000 },
   );
+  // Javobdan keyin ishlaydi: mijoz Telegram xabarini kutib qolmaydi
+  after(() => notifyNewOrder(created.id).catch((error: unknown) => console.error('[telegram] buyurtma xabari:', error)));
+  const { id: _, ...result } = created;
+  return result;
 }
 
 /** Holatni o'zgartiradi. Bekor qilinganda mahsulot zaxiraga qaytadi. `lockOrder` dan keyin chaqiriladi. */
