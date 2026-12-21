@@ -504,8 +504,9 @@ const TOOLS = {
         sourceUrl = (await db.productImage.findFirst({ where: { productId }, orderBy: { sortOrder: 'asc' }, select: { url: true } }))?.url ?? null;
       }
       const image = await generateImage({ productId: productId ?? null, sourceUrl, style, note }, upload, ctx.user.id);
-      ctx.images.push({ id: image.id, url: image.url, caption: `AI rasm · ${style}` });
-      return { ok: true, imageId: image.id, url: image.url, reference: image.reference };
+      const rough = image.model.includes('taxminiy');
+      ctx.images.push({ id: image.id, url: image.url, caption: `AI rasm · ${style}${rough ? ' · taxminiy' : ''}` });
+      return { ok: true, imageId: image.id, url: image.url, reference: image.reference, model: image.model };
     },
   }),
   make_3d_model: tool({
@@ -686,7 +687,7 @@ type ToolName = keyof typeof TOOLS;
 const TOOL_NAMES = Object.keys(TOOLS) as ToolName[];
 
 const ERROR_TEXT: Record<string, string> = {
-  notFound: 'topilmadi', forbidden: 'ruxsat yo‘q', aiQuota: 'Rasm modeli kvotasi yo‘q: Google AI Studio’da shu kalit loyihasi uchun billing yoqilishi kerak',
+  notFound: 'topilmadi', forbidden: 'ruxsat yo‘q', aiQuota: 'Rasm modeli kvotasi yo‘q: Google AI Studio’da shu kalit loyihasi uchun billing yoqilishi kerak', aiImageKey: 'Cloudflare kaliti rad etildi: tokenga «Workers AI» ruxsati kerak (yangi token yarating)',
   aiOff: 'AI ulanmagan', aiDailyLimit: 'Bugungi tekin rasm limiti tugadi (Cloudflare): ertaga soat 05:00 dan keyin qayta urinib ko‘ring', aiFailed: 'AI xizmati javob bermadi', aiRefused: 'AI xavfsizlik filtri rad etdi', badFile: 'rasm o‘qilmadi', badTransition: 'bu holatga o‘tib bo‘lmaydi',
   validation: 'ma’lumot yetarli emas',
 };
@@ -739,7 +740,7 @@ How you work:
   • make_video renders an MP4 in the admin's browser: source "model" spins the product's 3D model (smoothest, best for "360 video"), "frames" plays the product's 360° frames, "images" makes a slideshow from chosen images (e.g. AI images just generated — pass their ids). attach=true puts it on the product.
   • When asked for a 360°/video of a ring and no real video exists: make_3d_model (attach) then make_video source "model". Don't refuse and don't lecture; just do it and mention in one line that it is a 3D model, not a photo.
   • Real 360° from photos: frames extracted from a video the user attached arrive as "kadr id" list — pass them all, in order, to set_360_frames (min 12). Do not put AI-generated images into set_360_frames unless the user explicitly insists — they jitter.
-- AI image generation: ${status.cloudflare ? 'Gemini if billing allows, otherwise the free Cloudflare FLUX.2 klein model (about 80 images/day; the reference is downscaled to 512 px, so fine stones/engravings may be less exact — tell the user to check the result before putting it on the product).' : `model ${status.gemini.imageModel ?? 'yo‘q'}.`}${status.imageQuota ? ' The last attempt failed with a quota error: the Google key has no image quota until billing is enabled in Google AI Studio — mention this if it fails again.' : ''} Never present a generated image as a real photo. If the user asks for several images (e.g. "12 ta rasm har taraflama"), make them: call generate_product_image once per image (up to 12 per message), each with a different angle/view in note (front, 3/4 left, side, top, back, detail of stone…). Mention once, briefly, that AI views may differ in small details and are not a true 360°.
+- AI image generation: Gemini if billing allows${status.cloudflare ? ', otherwise the free Cloudflare FLUX.2 klein model (about 80 images/day; the reference is downscaled to 512 px, so fine stones/engravings may be less exact — tell the user to check the result before putting it on the product)' : ''}. If an image tool fails with the Cloudflare-key error, tell the user exactly that (not a vague "technical outage"): the Cloudflare API token needs the "Workers AI" permission — create a new token in Cloudflare and put it in Vercel as CLOUDFLARE_API_TOKEN.${status.imageQuota ? ' The last attempt failed with a quota error: the Google key has no image quota until billing is enabled in Google AI Studio — mention this if it fails again.' : ''} Never present a generated image as a real photo. If the user asks for several images (e.g. "12 ta rasm har taraflama"), make them: call generate_product_image once per image (up to 12 per message), each with a different angle/view in note (front, 3/4 left, side, top, back, detail of stone…). Mention once, briefly, that AI views may differ in small details and are not a true 360°.
 - Telegram: send_telegram_report sends the chart + your analysis to admin chats. To send specific pictures/videos ("shu rasmni Telegramga yubor"), use send_telegram_media with exactly the ids the user means (e.g. the AI images you just generated — all of them if several), never a random product photo. For any free-topic picture (not a product shot: greeting, promo, post, banner…) use create_image; with "…chizib Telegramga tashla" set sendToTelegram=true and write the caption in Uzbek. Several pictures → call create_image once per picture. Catalog/category card pictures (e.g. home page \"Erkaklar\"/\"Ayollar\"): create_image with aspect portrait — an elegant editorial photo (hand/person wearing a gold ring, soft light, cream/ivory background, the ring clearly visible, face may be cropped) — then set_category_image${env.telegram ? '' : ' (bot is NOT configured — explain)'}.
 - After actions, confirm briefly what changed (with order number / product name). If a tool returns an error, explain it in simple words and suggest the next step.`;
 }

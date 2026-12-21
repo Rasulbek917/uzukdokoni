@@ -435,6 +435,8 @@ async function renderCloudflare(reference: Buffer | null, prompt: string, aspect
     // Kunlik tekin limit tugasa, ertaga (00:00 UTC) yangilanadi
     if (response.status === 429 || /neuron|limit|quota/i.test(message)) throw new ApiError('aiDailyLimit', 429);
     if (/nsfw|safety|flagged/i.test(message)) throw new ApiError('aiRefused', 422);
+    // 401/403: tokenda "Workers AI" ruxsati yo'q yoki hisob ID boshqa — admin buni aniq ko'rishi kerak
+    if (response.status === 401 || response.status === 403) throw new ApiError('aiImageKey', 502);
     throw new Error(`cloudflare ${response.status}: ${message.slice(0, 200)}`);
   }
   return { image: Buffer.from(data.result.image, 'base64'), model: 'flux-2-klein-4b', provider: 'cloudflare', usage: {} };
@@ -606,9 +608,10 @@ export async function usageData(days = 30) {
 
 /** Qaysi imkoniyat ishlaydi, qaysi biri sozlashni talab qiladi. */
 export async function aiStatus() {
-  const [lastClaude, lastImage] = await Promise.all([
+  const [lastClaude, lastImage, lastCloudflare] = await Promise.all([
     env.anthropic ? db.aiEvent.findFirst({ where: { provider: 'claude' }, orderBy: { createdAt: 'desc' }, select: { ok: true, error: true, createdAt: true } }) : null,
     db.aiEvent.findFirst({ where: { kind: 'image', provider: 'gemini' }, orderBy: { createdAt: 'desc' }, select: { ok: true, error: true } }),
+    env.cloudflare ? db.aiEvent.findFirst({ where: { kind: 'image', provider: 'cloudflare' }, orderBy: { createdAt: 'desc' }, select: { ok: true, error: true } }) : null,
   ]);
   const { getSettings } = await import('./settings');
   const { ai } = await getSettings();
@@ -619,6 +622,8 @@ export async function aiStatus() {
     /** Oxirgi rasm so'rovi kvota yo'qligi sababli rad etilgan */
     imageQuota: !env.cloudflare && Boolean(lastImage && !lastImage.ok && lastImage.error?.startsWith('quota')),
     cloudflare: Boolean(env.cloudflare),
+    // Oxirgi urinishda Cloudflare tokeni rad etilgan: yangi token kerak
+    cloudflareKeyError: lastCloudflare?.error === 'aiImageKey',
     s3: Boolean(env.s3),
   };
 }

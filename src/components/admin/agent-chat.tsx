@@ -280,7 +280,7 @@ export function AgentChat({ status }: { status: AgentStatus }) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-ivory/60 px-4 py-2.5 text-xs text-muted">
         <span className="inline-flex items-center gap-1.5 font-medium text-ink"><Sparkles size={14} aria-hidden className="text-gold-dark" />{status.model}</span>
         <Dot ok={status.claude.ok} text={status.claude.text} />
-        <Dot ok={!status.imageQuota} text={status.imageQuota ? 'AI rasm: Google billing kerak' : status.imageLabel} />
+        <Dot ok={!status.imageQuota} text={status.imageQuota && !status.imageLabel.includes('Cloudflare tokeni') ? 'AI rasm: Google billing kerak' : status.imageLabel} />
         <Dot ok={status.telegram} text={status.telegram ? 'Telegram ulangan' : 'Telegram ulanmagan'} />
         {messages.length > 0 && (
           <button type="button" onClick={() => setMessages([])} disabled={pending} className="ml-auto inline-flex items-center gap-1 text-ink hover:text-gold-dark disabled:opacity-40">
