@@ -37,26 +37,26 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const waiting = (status: string) => live.find((row) => row.status === status)?._count ?? 0;
   return (
     <>
-      <section className="-mx-4 -mt-7 mb-6 bg-coal px-4 pt-7 text-white md:-mx-8 md:px-8 lg:-mx-10 lg:-mt-9 lg:px-10 lg:pt-6">
+      <section className="-mx-4 -mt-7 mb-6 border-b border-coal-line bg-white px-4 pt-7 text-ink md:-mx-8 md:px-8 lg:-mx-10 lg:-mt-9 lg:px-10 lg:pt-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-[2.25rem] md:text-[2.75rem]">Umumiy ko‘rinish</h1>
-          <PeriodTabs href="/admin" active={days} dark />
+          <PeriodTabs href="/admin" active={days} />
         </div>
         <div className="grid gap-x-12 gap-y-8 pt-8 pb-8 xl:grid-cols-[minmax(320px,1fr)_minmax(0,2.2fr)]">
           <div className="flex min-w-0 flex-col [container-type:inline-size]">
-            <h2 className="font-sans! text-sm font-normal tracking-normal text-sand">{days === 365 ? 'Bir yillik sotuv' : `${days} kunlik sotuv`}</h2>
+            <h2 className="font-sans! text-sm font-normal tracking-normal text-muted">{days === 365 ? 'Bir yillik sotuv' : `${days} kunlik sotuv`}</h2>
             {/* Raqam uzunligiga qarab kichrayadi: milliardlar ham ustunidan chiqmaydi */}
             <p className="mt-2 font-display leading-none font-medium tracking-[-0.01em] whitespace-nowrap lining-nums" style={{ fontSize: `min(4.5rem, ${Math.floor(235 / formatNumber(now.total).length)}cqw)` }}>{formatNumber(now.total)}</p>
-            <p className="mt-2 text-sm text-sand">so‘m</p>
-            <p className="mt-4"><Delta now={now.total} before={before.total} dark /></p>
-            <dl className="mt-7 border-t border-coal-line pt-4 text-sm xl:mt-auto">
-              <div className="flex items-baseline justify-between gap-4"><dt className="text-sand">Bugun</dt><dd className="font-semibold tabular-nums">{formatPrice(sales._sum.total ?? 0)}</dd></div>
-              <div className="mt-1 flex items-baseline justify-between gap-4"><dt className="text-sand">Bugungi sotuvlar</dt><dd className="tabular-nums">{sales._count} ta</dd></div>
+            <p className="mt-2 text-sm text-muted">so‘m</p>
+            <p className="mt-4"><Delta now={now.total} before={before.total} /></p>
+            <dl className="mt-7 border-t border-line pt-4 text-sm xl:mt-auto">
+              <div className="flex items-baseline justify-between gap-4"><dt className="text-muted">Bugun</dt><dd className="font-semibold tabular-nums">{formatPrice(sales._sum.total ?? 0)}</dd></div>
+              <div className="mt-1 flex items-baseline justify-between gap-4"><dt className="text-muted">Bugungi sotuvlar</dt><dd className="tabular-nums">{sales._count} ta</dd></div>
             </dl>
           </div>
-          <TrendChart dark days={now.days} before={before.days} unit="price" label="Kunlik sotuv summasi" empty="Bu davrda hali sotuv yo‘q. To‘langan yoki topshirilgan buyurtma shu yerda chiqadi." />
+          <TrendChart days={now.days} before={before.days} unit="price" label="Kunlik sotuv summasi" empty="Bu davrda hali sotuv yo‘q. To‘langan yoki topshirilgan buyurtma shu yerda chiqadi." />
         </div>
-        <div className="-mx-4 md:-mx-8 lg:-mx-10"><KpiRow items={kpis(stats)} dark /></div>
+        <div className="-mx-4 md:-mx-8 lg:-mx-10"><KpiRow items={kpis(stats)} /></div>
       </section>
 
       <section aria-label="Ishdagi buyurtmalar" className="mb-6">

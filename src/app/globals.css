@@ -12,11 +12,17 @@
   --color-muted: #6b6b6b;
   --color-line: #eae6df;
   --color-line-strong: #d3cbbd;
-  /* Boshqaruv paneli: chuqur zumrad va champagne oltin (qora o'rniga premium palitra) */
-  --color-coal: #0e3b2e;
-  --color-coal-soft: #145240;
-  --color-coal-line: #2a6552;
-  --color-sand: #cfc5a8;
+  /* Boshqaruv paneli "Qum" palitrasi: iliq bej yuzalar, bronza-oltin urg'u, ko'zni charchatmaydi */
+  --color-coal: #8b6a3c;
+  --color-coal-soft: #9c7a48;
+  --color-coal-line: #e0d6c6;
+  --color-sand: #857865;
+  --color-parchment: #ece4d7;
+  --color-linen: #f3ede3;
+  --color-oat: #f6f1e8;
+  --color-shell: #fdfaf4;
+  --color-sesame: #e0d3bf;
+  --color-umber: #3b3228;
   /* Kamerada kiyib ko'rish fonida neytral qorong'i */
   --color-night: #141311;
   --color-danger: #a3322b;
@@ -303,9 +309,11 @@
   .admin .field { min-height: 2.75rem; font-size: 0.875rem; }
 }
 
-/* Boshqaruv paneli: asosiy tugmalar va to'q yuzalar qora emas, zumrad; ustiga champagne oltin chiziq */
+/* Boshqaruv paneli: asosiy tugmalar qora emas, bronza-oltin; to'q belgilar iliq qahvarang */
 .admin .btn-solid { background: var(--color-coal); border-color: var(--color-coal); }
 .admin .btn-solid::before { background: var(--color-coal-soft); }
 @media (hover: hover) { .admin .btn-solid:hover { border-color: var(--color-champagne); } }
-.admin .bg-ink { background-color: var(--color-coal); }
+.admin .bg-ink { background-color: #3a332b; }
+/* Oq kartalar sof oq emas, iliq qobiq rangida */
+.admin .bg-white { background-color: var(--color-shell); }
 .admin .field:focus-visible { border-color: var(--color-coal); outline-color: var(--color-champagne); }

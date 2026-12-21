@@ -10,7 +10,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   return (
     <div className="lg:grid lg:min-h-dvh lg:grid-cols-[256px_minmax(0,1fr)] lg:grid-rows-[4rem_1fr]">
       <AdminNav role={user.role as 'ADMIN'} name={user.name ?? user.email ?? ''} date={formatDate(new Date())} counts={{ orders, reviews }} />
-      <main className="min-w-0 bg-cream px-4 pt-7 pb-20 md:px-8 lg:px-10 lg:pt-9">{children}</main>
+      <main className="min-w-0 bg-oat px-4 pt-7 pb-20 md:px-8 lg:px-10 lg:pt-9">{children}</main>
     </div>
   );
 }

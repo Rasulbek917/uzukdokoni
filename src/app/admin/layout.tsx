@@ -8,7 +8,7 @@ import { ADMIN_ERRORS } from '@/lib/admin-labels';
 import uz from '@/messages/uz.json';
 
 export const metadata: Metadata = { title: { default: 'Boshqaruv', template: '%s | Boshqaruv' }, robots: { index: false, follow: false } };
-export const viewport: Viewport = { themeColor: '#0e3b2e', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#ece4d7', width: 'device-width', initialScale: 1 };
 export const dynamic = 'force-dynamic';
 
 export default function AdminRoot({ children }: { children: ReactNode }) {
