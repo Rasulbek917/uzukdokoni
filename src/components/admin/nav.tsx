@@ -96,7 +96,7 @@ function Links({ role, name, counts }: Props) {
         ))}
       </nav>
       <div className="flex shrink-0 items-center gap-3 border-t border-coal-line px-6 py-4 text-sm">
-        <div className="min-w-0 flex-1"><p className="truncate font-medium">{name}</p><p className="text-xs text-sand">{ROLE[role]}</p></div>
+        <Link href="/admin/settings?tab=login" title="Login va parolni almashtirish" className="min-w-0 flex-1 transition-colors duration-200 hover:text-coal"><span className="block truncate font-medium">{name}</span><span className="block text-xs text-sand">{ROLE[role]}</span></Link>
         <button type="button" aria-label="Chiqish" title="Chiqish" className={cn(round, '-mr-3')} onClick={() => void signOut({ redirect: false }).then(() => location.assign('/login'))}><LogOut size={18} strokeWidth={1.4} /></button>
       </div>
     </>

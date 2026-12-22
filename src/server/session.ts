@@ -10,12 +10,22 @@ export type StaffRole = 'SUPER_ADMIN' | 'ADMIN' | 'MANAGER';
 export const currentUser = cache(async () => {
   const session = await auth();
   if (!session?.user.id) return null;
-  return db.user.findFirst({
+  const user = await db.user.findFirst({
     where: { id: session.user.id, active: true },
-    select: { id: true, name: true, email: true, phone: true, role: true, locale: true, image: true, onboardedAt: true },
+    select: { id: true, name: true, email: true, phone: true, role: true, locale: true, image: true, onboardedAt: true, credentialsChangedAt: true },
   });
+  if (!user) return null;
+  const { credentialsChangedAt, ...rest } = user;
+  // Parol almashgandan oldin ochilgan seans (boshqa qurilma) endi yaroqsiz
+  return credentialsChangedAt && (session.signedInAt ?? 0) < credentialsChangedAt.getTime() ? null : rest;
 });
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
+
+/** Oxirgi 15 daqiqada parolsiz (Telegram, SMS kod, Google) kirganmi: hisob egasi ekani hozirgina tasdiqlangan. */
+export async function freshCodeLogin() {
+  const session = await auth();
+  return Boolean(session?.via && session.via !== 'staff' && Date.now() - (session.signedInAt ?? 0) < 15 * 60_000);
+}
 
 export async function requireUser() {
   const user = await currentUser();

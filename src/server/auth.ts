@@ -14,6 +14,9 @@ import { verifyTelegramLogin } from './telegram';
 declare module 'next-auth' {
   interface Session {
     user: { id: string } & DefaultSession['user'];
+    /** Kirilgan payt (ms) va usuli (staff — parol, telegram, otp, google) */
+    signedInAt?: number;
+    via?: string;
   }
 }
 
@@ -66,12 +69,18 @@ export const { handlers, auth, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    jwt({ token, user }) {
-      if (user?.id) token.sub = user.id;
+    jwt({ token, user, account }) {
+      if (user?.id) {
+        token.sub = user.id;
+        token.signedInAt = Date.now();
+        token.via = account?.provider;
+      }
       return token;
     },
     session({ session, token }) {
       session.user.id = token.sub ?? '';
+      if (typeof token.signedInAt === 'number') session.signedInAt = token.signedInAt;
+      if (typeof token.via === 'string') session.via = token.via;
       return session;
     },
   },

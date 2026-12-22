@@ -15,7 +15,7 @@ export default function AdminRoot({ children }: { children: ReactNode }) {
   return (
     <html lang="uz" className={fontVariables}>
       <body className="admin">
-        <NextIntlClientProvider locale="uz" timeZone="Asia/Tashkent" messages={{ nav: uz.nav, errors: { ...uz.errors, ...ADMIN_ERRORS } }}>
+        <NextIntlClientProvider locale="uz" timeZone="Asia/Tashkent" messages={{ nav: uz.nav, credentials: uz.credentials, errors: { ...uz.errors, ...ADMIN_ERRORS } }}>
           <AdminProviders>{children}</AdminProviders>
         </NextIntlClientProvider>
       </body>

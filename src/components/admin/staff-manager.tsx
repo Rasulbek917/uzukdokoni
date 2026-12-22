@@ -1,5 +1,6 @@
 'use client';
 import { Plus } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, PhoneInput } from '@/components/ui/form';
@@ -52,7 +53,7 @@ function Form({ item, self, onDone }: { item: Staff; self: boolean; onDone: () =
       {!item.id && <Field label="Email" error={errors.email}>{(props) => <input {...props} type="email" autoComplete="off" className="field" value={value.email} onChange={(event) => set({ email: event.target.value })} />}</Field>}
       <Field label="Telefon (ixtiyoriy)" hint="Telegram orqali kirish uchun" error={errors.phone}>{(props) => <PhoneInput {...props} value={value.phone} onChange={(phone) => set({ phone })} />}</Field>
       <Field label="Roli" hint={CAN[value.role]}>{(props) => <select {...props} disabled={self} className="field" value={value.role} onChange={(event) => set({ role: event.target.value as Staff['role'] })}>{(['MANAGER', 'ADMIN', 'SUPER_ADMIN'] as const).map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}</select>}</Field>
-      <Field label={item.id ? 'Yangi parol (ixtiyoriy)' : 'Parol'} error={errors.password} hint="Kamida 10 belgi">{(props) => <input {...props} type="password" autoComplete="new-password" className="field" value={value.password} onChange={(event) => set({ password: event.target.value })} />}</Field>
+      {self ? <p className="text-sm text-muted">O‘z login va parolingiz: <Link href="/admin/settings?tab=login" className="link-line font-semibold text-ink">Sozlamalar → Login va parol</Link></p> : <Field label={item.id ? 'Yangi parol (ixtiyoriy)' : 'Parol'} error={errors.password} hint="Kamida 10 belgi">{(props) => <input {...props} type="password" autoComplete="new-password" className="field" value={value.password} onChange={(event) => set({ password: event.target.value })} />}</Field>}
       {item.id && !self && <Check label="Panelga kira oladi" checked={value.active} onChange={(active) => set({ active })} />}
       <button type="submit" disabled={busy} className="btn btn-solid">{busy ? 'Saqlanmoqda' : 'Saqlash'}</button>
     </form>

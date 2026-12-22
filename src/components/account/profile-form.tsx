@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { formatPhone } from '@/lib/phone';
 import { useUi } from '@/store/shop';
 
-export function ProfileForm({ name: initialName, email: initialEmail, phone }: { name: string; email: string; phone: string | null }) {
+export function ProfileForm({ name: initialName, phone }: { name: string; phone: string | null }) {
   const t = useTranslations('account');
   const c = useTranslations('checkout');
   const router = useRouter();
@@ -17,12 +17,10 @@ export function ProfileForm({ name: initialName, email: initialEmail, phone }: {
   const toast = useUi((s) => s.toast);
   const onError = useToastError();
   const [name, setName] = useState(initialName);
-  const [email, setEmail] = useState(initialEmail);
   const [tried, setTried] = useState(false);
   const nameError = name.trim().length < 3 ? 'name' : undefined;
-  const emailError = email && !/^\S+@\S+\.\S+$/.test(email) ? 'email' : undefined;
   const save = useMutation({
-    mutationFn: () => api('/api/account/profile', { method: 'PATCH', json: { name, email } }),
+    mutationFn: () => api('/api/account/profile', { method: 'PATCH', json: { name } }),
     onSuccess: () => {
       toast(t('saved'));
       void client.invalidateQueries({ queryKey: ['me'] });
@@ -36,11 +34,10 @@ export function ProfileForm({ name: initialName, email: initialEmail, phone }: {
       onSubmit={(event) => {
         event.preventDefault();
         setTried(true);
-        if (!nameError && !emailError) save.mutate();
+        if (!nameError) save.mutate();
       }}
     >
       <Field label={c('name')} error={tried ? nameError : undefined}>{(props) => <input {...props} value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" className="field" />}</Field>
-      <Field label={t('email')} error={tried ? emailError : undefined}>{(props) => <input {...props} type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" className="field" />}</Field>
       {phone && <Field label={c('phone')} hint={t('phoneFixed')}>{(props) => <input {...props} value={formatPhone(phone)} readOnly className="field bg-cream text-muted tabular-nums" />}</Field>}
       <button disabled={save.isPending} className="btn btn-solid">{t('save')}</button>
     </form>

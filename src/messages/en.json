@@ -446,7 +446,7 @@
     "bySms": "Sign in with an SMS code",
     "byPassword": "Sign in with a password",
     "tgText": "Use your Telegram account. If you are new, your account opens right away.",
-    "passwordText": "Store staff sign in with an email or phone number and a password.",
+    "passwordText": "Enter your email or phone number and password. You set the password in your account details.",
     "tgButton": "Open Telegram",
     "tgQr": "QR code for Telegram on your phone",
     "tgStep1": "Press “Start” in the bot",
@@ -487,12 +487,28 @@
     "cancel": "Cancel",
     "saved": "Saved",
     "deleted": "Deleted",
-    "email": "Email (optional)",
     "phoneFixed": "The phone number is used to sign in. A manager can change it for you.",
     "markRead": "Mark all as read",
     "n_order": "Order {number}: {status}",
     "n_production": "Ring in order {number}: {status}",
     "n_payment": "Payment received for order {number}"
+  },
+  "credentials": {
+    "title": "Login and password",
+    "text": "You can also sign in with your email or phone number and a password. Changing the password signs you out on other devices.",
+    "login": "Login (email)",
+    "phoneHint": "Your phone number also works as a login: {phone}",
+    "googleHint": "This email belongs to your Google account, so it stays the same",
+    "current": "Current password",
+    "forgot": "Forgot it? Sign out and back in with Telegram or SMS: the old password isn’t needed for 15 minutes",
+    "new": "New password",
+    "newHint": "At least {count} characters. Leave empty to change only the login",
+    "first": "Set a password",
+    "firstHint": "At least {count} characters",
+    "repeat": "Repeat the password",
+    "save": "Save",
+    "loginSaved": "Login saved",
+    "passwordSaved": "Password changed"
   },
   "pages": {
     "storesLead": "Visit to see the rings and check your size.",
@@ -565,7 +581,13 @@
     "aiOff": "The AI assistant is not connected yet",
     "aiFailed": "The AI did not respond. Please try again in a moment",
     "aiRefused": "We could not create a ring from this request. Try describing it differently",
-    "authServer": "Sign-in is not configured on the server or the database is unavailable. Contact the administrator."
+    "authServer": "Sign-in is not configured on the server or the database is unavailable. Contact the administrator.",
+    "password": "The password must be at least 10 characters",
+    "passwordShort": "The password must be at least 8 characters",
+    "passwordRepeat": "The passwords don’t match",
+    "currentPassword": "The current password is wrong",
+    "loginTaken": "This login is taken",
+    "loginNeeded": "Enter an email to sign in with a password"
   },
   "identity": {
     "title": "Passport details",

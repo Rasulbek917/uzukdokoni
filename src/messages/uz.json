@@ -446,7 +446,7 @@
     "bySms": "SMS kod bilan kirish",
     "byPassword": "Login va parol bilan kirish",
     "tgText": "Telegram hisobingiz bilan kiring. Yangi bo‘lsangiz, kabinet shu zahoti ochiladi.",
-    "passwordText": "Do‘kon xodimlari email yoki telefon raqami va paroli bilan kiradi.",
+    "passwordText": "Email yoki telefon raqamingiz va parolingizni kiriting. Parolni kabinetdagi «Ma’lumotlarim» bo‘limida o‘rnatasiz.",
     "tgButton": "Telegramni ochish",
     "tgQr": "Telefondagi Telegram uchun QR kod",
     "tgStep1": "Botda «Boshlash» tugmasini bosing",
@@ -487,12 +487,28 @@
     "cancel": "Bekor qilish",
     "saved": "Saqlandi",
     "deleted": "O‘chirildi",
-    "email": "Email (ixtiyoriy)",
     "phoneFixed": "Telefon raqami kirish uchun ishlatiladi, uni menejer orqali o‘zgartirasiz.",
     "markRead": "Hammasini o‘qilgan qilish",
     "n_order": "{number} buyurtma holati: {status}",
     "n_production": "{number} buyurtmadagi uzuk: {status}",
     "n_payment": "{number} buyurtma uchun to‘lov tushdi"
+  },
+  "credentials": {
+    "title": "Login va parol",
+    "text": "Email yoki telefon raqamingiz va parol bilan ham kirishingiz mumkin. Parol almashsa, boshqa qurilmalarda kabinetdan chiqiladi.",
+    "login": "Login (email)",
+    "phoneHint": "Telefon raqamingiz ham login: {phone}",
+    "googleHint": "Bu email Google hisobingizniki, shuning uchun o‘zgarmaydi",
+    "current": "Hozirgi parol",
+    "forgot": "Unutgan bo‘lsangiz, chiqib Telegram yoki SMS orqali qayta kiring: 15 daqiqa davomida eski parol so‘ralmaydi",
+    "new": "Yangi parol",
+    "newHint": "Kamida {count} belgi. Faqat login almashsa, bo‘sh qoldiring",
+    "first": "Parol o‘rnatish",
+    "firstHint": "Kamida {count} belgi",
+    "repeat": "Parolni takrorlang",
+    "save": "Saqlash",
+    "loginSaved": "Login saqlandi",
+    "passwordSaved": "Parol almashtirildi"
   },
   "pages": {
     "storesLead": "Uzuklarni ko‘rish va o‘lchamni aniqlash uchun keling.",
@@ -565,7 +581,13 @@
     "aiOff": "Sun’iy intellekt hozircha ulanmagan",
     "aiFailed": "Sun’iy intellekt javob bermadi. Birozdan keyin qayta urinib ko‘ring",
     "aiRefused": "Bu so‘rov bo‘yicha uzuk yaratib bo‘lmadi. Boshqacha yozib ko‘ring",
-    "authServer": "Serverda kirish sozlanmagan yoki baza ishlamayapti. Administratorga murojaat qiling."
+    "authServer": "Serverda kirish sozlanmagan yoki baza ishlamayapti. Administratorga murojaat qiling.",
+    "password": "Parol kamida 10 belgidan iborat bo‘lsin",
+    "passwordShort": "Parol kamida 8 belgidan iborat bo‘lsin",
+    "passwordRepeat": "Parollar bir xil emas",
+    "currentPassword": "Hozirgi parol noto‘g‘ri",
+    "loginTaken": "Bu login band",
+    "loginNeeded": "Parol bilan kirish uchun email kiriting"
   },
   "identity": {
     "title": "Pasport ma’lumotlari",

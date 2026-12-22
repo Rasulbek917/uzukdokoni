@@ -110,6 +110,8 @@ model User {
   phone         String?   @unique
   image         String?
   passwordHash  String?
+  /// Parol oxirgi almashgan payt: bundan oldin ochilgan seanslar yaroqsiz
+  credentialsChangedAt DateTime?
   role          Role      @default(CUSTOMER)
   active        Boolean   @default(true)
   locale        String    @default("uz")
